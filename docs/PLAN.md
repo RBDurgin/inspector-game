@@ -91,8 +91,8 @@ is submitted.
 
 ## v1 violation catalog (≈16 items; based on real code, simplified)
 **Electrical:** no GFCI near the kitchen/bath sink (NEC 210.8) · reversed polarity · open ground ·
-receptacle spacing > 12 ft along a wall (210.52) · missing cover plate · junction box without a cover (314.28) ·
-unlabeled panel breakers (408.4) · double-tapped breaker · 14 AWG wire on a 20 A breaker (240.4(D)).
+receptacle spacing > 12 ft along a wall (210.52) · missing cover plate · junction box without a cover (314.25) ·
+unlabeled panel breakers (408.4) · double-tapped breaker (110.3(B)) · 14 AWG wire on a 20 A breaker (240.4(D)).
 **Plumbing:** S-trap (IRC P3201.6) · drain slope < ¼"/ft or reversed (P3005.3) · no vent / inaccessible AAV ·
 TPR discharge ending > 6" above the floor or threaded (P2804.6.1) · missing cleanout · dishwasher drain with no
 high loop or air gap · hot and cold supplies reversed.
@@ -134,7 +134,18 @@ high loop or air gap · hot and cold supplies reversed.
    exposes `window.game`. The Elm Street blockout has 9 placeholder inspectables. Tests check that fixtures sit
    inside rooms without cutting into walls or each other, that rooms stay reachable with solid fixtures, and that
    aiming works without seeing through walls.
-4. **M3 Codebook + Clipboard**: violation catalog, clipboard panel, tagging state.
+4. **M3 Codebook + Clipboard** ✅: violation catalog, clipboard panel, tagging state.
+   Done. `data/codebook.ts` has 16 violations (9 electrical, 7 plumbing). Each one has an in-game `section` ("UIC …"),
+   a `basedOn` real NEC/IRC reference, a `detection` (`'visual'` or a `ToolId` from `inspection/tools/types.ts`), and
+   a quip. The junction box rule uses NEC 314.25 (covers) rather than 314.28. `FIXTURE_TRADE` maps each fixture kind to
+   its trade, and the clipboard lists that trade's violations. The pure `inspection/Clipboard.ts` holds the tags
+   (`ok` or a violation id). It rejects unknown items, unknown violations, and wrong-trade citations, and `lock()`
+   freezes it for M5's submit. The pure `inspection/clipboardView.ts` builds the option list and handles keyboard
+   selection. `ui/clipboardPanel.ts` is the HTML panel: click a row, or use ↑/↓ + Enter, 0–9 quick tags (0 = Looks
+   OK), Backspace to clear, E/Esc to close. Choosing a tag closes the panel. Opening it releases pointer lock (game
+   state `clipboard`, not a pause), and closing it re-locks. If the browser refuses the re-lock (e.g. after Esc), the
+   game shows the pause screen. The HUD prompt shows the hovered item's tag, and a corner counter shows tagged/total.
+   The Readings section is a placeholder until M4.
 5. **M4 Tools**: tool interface and the four tools, tool HUD, readings shown on the clipboard.
 6. **M5 Seeding + Report**: seeded defect activation, submit-report flow, scoring, report screen.
 7. **M6 Elm Street level**: kitchen + bathroom + utility room (panel, water heater) with about 25 inspectables
