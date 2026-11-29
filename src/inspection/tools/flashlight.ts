@@ -41,6 +41,10 @@ export const flashlight: Tool = {
             : 'Cable jackets match their breakers (white 14 AWG on 15 A, yellow 12 AWG on 20 A)',
         );
       }
+      case 'junction-box':
+        return state.props.cover
+          ? notApplicable('The cover is on. Nothing to light up but a steel plate.')
+          : reading('flashlight', 'Inside the box: three wire-nutted splices, grounds twisted together');
       case 'water-heater':
         return reading('flashlight', 'Burner compartment: clean, steady blue flame');
       case 'toilet':

@@ -45,6 +45,9 @@ export function violationsOf(level: LevelDef, def: InspectableDef, state: Fixtur
     case 'switch':
       if (!state.props.coverPlate) out.push('E-COVER-PLATE');
       break;
+    case 'junction-box':
+      if (!state.props.cover) out.push('E-JBOX-COVER');
+      break;
     case 'panel': {
       const p = state.props;
       if (!p.labeled) out.push('E-PANEL-LABEL');

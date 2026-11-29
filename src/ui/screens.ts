@@ -15,7 +15,7 @@ export class Overlay {
     controls.innerHTML =
       '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Shift</kbd> sprint · ' +
       '<kbd>C</kbd> crouch · mouse to look<br>' +
-      '<kbd>1</kbd>–<kbd>4</kbd> tools · click to use · <kbd>E</kbd> inspect · <kbd>R</kbd> submit report · <kbd>Esc</kbd> pause';
+      '<kbd>1</kbd>–<kbd>4</kbd> tools · click to use · <kbd>E</kbd> inspect · <kbd>B</kbd> work order · <kbd>R</kbd> submit report · <kbd>Esc</kbd> pause';
     this.el.append(this.heading, this.sub, controls);
     parent.appendChild(this.el);
   }

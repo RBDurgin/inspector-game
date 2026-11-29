@@ -5,7 +5,9 @@ import { overlapsAny, type Body } from '../src/world/collision';
 import { PLAYER } from '../src/player/movement';
 import type { Box, Vec2 } from '../src/world/geometry';
 import { fixtureBox, fixtureColliders, fixtureHitbox } from '../src/world/fixtures/specs';
-import { pickTarget } from '../src/inspection/targeting';
+import { pickTarget, REACH } from '../src/inspection/targeting';
+import { CODEBOOK } from '../src/data/codebook';
+import { roomOf } from '../src/inspection/tools/layout';
 
 const level = elmStreet;
 const walls = level.walls.flatMap((w) => wallBoxes(w, { height: level.wallHeight, thickness: level.wallThickness }));
@@ -92,5 +94,42 @@ describe('Elm Street level', () => {
     const def = level.inspectables.find((d) => d.id === 'bath-outlet')!;
     const eye = { x: 4.4, y: def.transform.pos.y + 0.06, z: def.transform.pos.z };
     expect(pickTarget(eye, { x: 1, y: 0, z: 0 }, targets, walls)).toBeNull();
+  });
+
+  it('has about 25 inspectables across all four rooms', () => {
+    expect(level.inspectables.length).toBeGreaterThanOrEqual(24);
+    const rooms = new Set(level.inspectables.map((d) => roomOf(level, d)?.id));
+    expect([...rooms].sort()).toEqual(['bathroom', 'hall', 'kitchen', 'utility']);
+    expect(level.inspectables.some((d) => d.fixture === 'junction-box')).toBe(true);
+  });
+
+  it('can seed every codebook violation except spacing (a layout rule, not a prop)', () => {
+    const seeded = new Set(level.inspectables.flatMap((d) => (d.candidateDefects ?? []).map((c) => c.violation)));
+    const missing = CODEBOOK.map((v) => v.id).filter((id) => !seeded.has(id));
+    expect(missing).toEqual(['E-SPACING']);
+  });
+
+  it('every item can be aimed at from somewhere the player can stand', () => {
+    const cells = reachableCells();
+    const step = 0.1;
+    const eyes = [PLAYER.standHeight - PLAYER.eyeOffset, PLAYER.crouchHeight - PLAYER.eyeOffset];
+    for (const def of level.inspectables) {
+      const b = fixtureBox(def);
+      const c = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2, z: (b.minZ + b.maxZ) / 2 };
+      let ok = false;
+      for (const k of cells) {
+        const [x, z] = k.split(',').map((n) => Number(n) * step) as [number, number];
+        if (Math.hypot(x - c.x, z - c.z) > REACH) continue;
+        for (const y of eyes) {
+          const to = { x: c.x - x, y: c.y - y, z: c.z - z };
+          const len = Math.hypot(to.x, to.y, to.z);
+          if (len > REACH) continue;
+          const dir = { x: to.x / len, y: to.y / len, z: to.z / len };
+          if (pickTarget({ x, y, z }, dir, targets, walls)?.id === def.id) ok = true;
+        }
+        if (ok) break;
+      }
+      expect(ok, `${def.id} cannot be aimed at`).toBe(true);
+    }
   });
 });

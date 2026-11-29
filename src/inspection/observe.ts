@@ -6,6 +6,8 @@ export function observe(state: FixtureState): string[] {
     case 'outlet':
     case 'switch':
       return [state.props.coverPlate ? 'Cover plate installed' : 'No cover plate: the box and terminals are exposed'];
+    case 'junction-box':
+      return [state.props.cover ? 'Blank cover screwed on' : 'No cover: wire nuts and splices hanging out of the box'];
     case 'panel':
       return [state.props.labeled ? 'Circuit directory: every breaker labeled' : 'Circuit directory: blank'];
     case 'sink':

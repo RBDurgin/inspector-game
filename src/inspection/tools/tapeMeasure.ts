@@ -24,6 +24,8 @@ export const tapeMeasure: Tool = {
       }
       case 'switch':
         return reading('tape', `Height to center: ${formatLength(y + FIXTURE_SPECS.switch.size.h / 2)}`);
+      case 'junction-box':
+        return reading('tape', `Height to bottom of box: ${formatLength(y)}`);
       case 'panel':
         return reading('tape', `Top of panel above floor: ${formatLength(y + FIXTURE_SPECS.panel.size.h)}`);
       case 'sink':

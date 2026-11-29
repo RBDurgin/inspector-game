@@ -15,6 +15,7 @@ export interface FixtureSpec {
 export const FIXTURE_SPECS: Record<FixtureKind, FixtureSpec> = {
   outlet: { size: { w: 0.07, h: 0.115, d: 0.02 }, solid: false, hitPad: 0.05 },
   switch: { size: { w: 0.07, h: 0.115, d: 0.02 }, solid: false, hitPad: 0.05 },
+  'junction-box': { size: { w: 0.1, h: 0.1, d: 0.055 }, solid: false, hitPad: 0.06 },
   panel: { size: { w: 0.4, h: 0.75, d: 0.12 }, solid: false, hitPad: 0.03 },
   sink: { size: { w: 0.9, h: 0.9, d: 0.6 }, solid: true, hitPad: 0.02 },
   toilet: { size: { w: 0.4, h: 0.8, d: 0.7 }, solid: true, hitPad: 0.02 },

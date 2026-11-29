@@ -165,3 +165,22 @@ canvas { display: block; }
   background: rgba(120, 20, 20, 0.75); font-size: 0.8rem;
 }
 .debug-truth .toast-line { font-size: 0.78rem; }
+
+/* Briefing (work order) */
+.briefing { width: min(600px, calc(100vw - 32px)); }
+.briefing-permit { font-family: ui-monospace, monospace; font-size: 0.85rem; color: #7a746a; }
+.briefing-address { margin: 0.2rem 0 0; font-size: 1.15rem; font-weight: 600; }
+.briefing-scope { margin: 0 0 0.7rem; font-size: 0.95rem; line-height: 1.4; }
+.briefing-rooms { width: 100%; border-collapse: collapse; margin-bottom: 0.7rem; font-size: 0.95rem; }
+.briefing-rooms th, .briefing-rooms td { padding: 0.25rem 0.4rem; border-bottom: 1px solid #e6dfd0; text-align: left; }
+.briefing-rooms th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: #7a746a; }
+.briefing-rooms .trade-col { text-align: center; width: 7rem; }
+.trade-text-electrical { color: #c07a12 !important; } .trade-text-plumbing { color: #2f6f9f !important; }
+.briefing-total td { font-weight: 600; border-bottom: none; }
+.briefing-note {
+  margin: 0 0 0.7rem; padding: 0.4rem 0.7rem; border-left: 4px solid #c8bfa8;
+  font-family: "Comic Sans MS", "Marker Felt", cursive; font-size: 0.95rem; color: #4a4030; background: #fffbe9;
+}
+.briefing-scoring { margin: 0 0 0.6rem; padding-left: 1.2rem; font-size: 0.9rem; line-height: 1.5; }
+.briefing-start { background: #22252a !important; color: #fff !important; border-color: #000 !important; }
+.briefing-start kbd { color: #22252a; }

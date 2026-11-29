@@ -21,6 +21,8 @@ export const outletTester: Tool = {
       }
       case 'switch':
         return notApplicable("The outlet tester doesn't plug into a light switch.");
+      case 'junction-box':
+        return notApplicable('There is no receptacle on a junction box to plug into.');
       case 'panel':
         return notApplicable('Jabbing the panel with a plug tester is not a recognized test method.');
       default:

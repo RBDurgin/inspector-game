@@ -16,6 +16,7 @@ export const TRADE_NAMES: Record<Trade, string> = {
 export const FIXTURE_TRADE: Record<FixtureKind, Trade> = {
   outlet: 'electrical',
   switch: 'electrical',
+  'junction-box': 'electrical',
   panel: 'electrical',
   sink: 'plumbing',
   toilet: 'plumbing',

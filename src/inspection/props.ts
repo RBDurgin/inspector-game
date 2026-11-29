@@ -23,6 +23,11 @@ export interface SwitchProps {
   coverPlate: boolean;
 }
 
+export interface JunctionBoxProps {
+  /** A blank cover is screwed on over the splices. */
+  cover: boolean;
+}
+
 export interface PanelProps {
   /** The circuit directory is filled in. */
   labeled: boolean;
@@ -54,6 +59,7 @@ export interface WaterHeaterProps {
 export interface FixturePropsMap {
   outlet: OutletProps;
   switch: SwitchProps;
+  'junction-box': JunctionBoxProps;
   panel: PanelProps;
   sink: SinkProps;
   toilet: ToiletProps;
@@ -66,6 +72,7 @@ export type FixtureState = { [K in FixtureKind]: { kind: K; props: FixturePropsM
 export const PROP_DEFAULTS: { readonly [K in FixtureKind]: Readonly<FixturePropsMap[K]> } = {
   outlet: { wiring: 'ok', gfci: false, coverPlate: true },
   switch: { coverPlate: true },
+  'junction-box': { cover: true },
   panel: { labeled: true, doubleTap: false, undersizedWire: false },
   sink: { trap: 'p', drainSlopeInPerFt: 0.25, vent: 'ok', cleanout: true, dishwasher: 'none', supplies: 'ok' },
   toilet: {},

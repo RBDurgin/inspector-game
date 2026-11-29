@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TEST_BRIEFING } from './helpers';
 import { TOOLS, useTool } from '../src/inspection/tools';
 import { TOOL_IDS, type ToolId, type ToolResult } from '../src/inspection/tools/types';
 import { formatInches, formatLength, M_PER_FT, M_PER_IN } from '../src/inspection/tools/units';
@@ -26,6 +27,7 @@ const room: LevelDef = {
   wallColor: 0,
   rooms: [{ id: 'r', name: 'R', min: { x: 0, z: 0 }, max: { x: 6, z: 4 }, floorColor: 0 }],
   walls: [],
+  briefing: TEST_BRIEFING,
   inspectables: [
     outlet('n1', 1, FACE),
     outlet('n2', 2.5, FACE),
@@ -171,6 +173,17 @@ describe('flashlight', () => {
     expect(lines('flashlight', panel)[0]).toMatch(/single conductor/);
     expect(lines('flashlight', panel, { doubleTap: true })[0]).toMatch(/two conductors/);
     expect(lines('flashlight', panel, { undersizedWire: true })[1]).toMatch(/14 AWG/);
+  });
+});
+
+describe('junction box', () => {
+  const jbox: InspectableDef = { id: 'j', name: 'J', fixture: 'junction-box', transform: { pos: { x: 1, y: 2.2, z: FACE } } };
+  it('tape reads its height, the flashlight sees splices only with the cover off', () => {
+    expect(lines('tape', jbox)[0]).toMatch(/7 ft 3 in/);
+    expect(use('flashlight', jbox).ok).toBe(false);
+    expect(lines('flashlight', jbox, { cover: false })[0]).toMatch(/splices/);
+    expect(use('tester', jbox).ok).toBe(false);
+    expect(use('level', jbox).ok).toBe(false);
   });
 });
 

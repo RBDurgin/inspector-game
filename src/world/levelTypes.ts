@@ -39,9 +39,22 @@ export interface LevelDef {
   rooms: RoomDef[];
   walls: WallDef[];
   inspectables: InspectableDef[];
+  /** The work order shown on the briefing screen before the inspection starts. */
+  briefing: BriefingDef;
 }
 
-export type FixtureKind = 'outlet' | 'switch' | 'panel' | 'sink' | 'toilet' | 'water-heater';
+/** Flavor for the briefing screen. Item counts and room lists are derived from the level, not written here. */
+export interface BriefingDef {
+  permit: string;
+  /** Who did the work. */
+  contractor: string;
+  /** One or two sentences on what the permit covers. */
+  scope: string;
+  /** The contractor's note to the inspector. */
+  contractorNote: string;
+}
+
+export type FixtureKind = 'outlet' | 'switch' | 'junction-box' | 'panel' | 'sink' | 'toilet' | 'water-heater';
 
 /**
  * Something the player can inspect. `pos` is the back-center of the fixture's footprint at its base: the back

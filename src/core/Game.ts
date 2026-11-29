@@ -21,12 +21,17 @@ import { defectOverrides, rollDefects, type ActiveDefect, type Difficulty } from
 import { scoreReport, type ItemTruth, type ReportScore, type Verdict } from '../scoring/scoring';
 import { SubmitDialog } from '../ui/submitDialog';
 import { ReportScreen } from '../ui/reportScreen';
+import { BriefingScreen } from '../ui/briefingScreen';
+import { buildBriefing, type Briefing } from '../inspection/briefing';
 
 /**
- * Title → (Briefing, M6) → Inspecting → Report. While inspecting, the clipboard panel, the submit dialog, and the
- * pause screen all release the pointer.
+ * Title → Briefing → Inspecting → Report. While inspecting, the clipboard panel, the submit dialog, the briefing
+ * (B reopens it), and the pause screen all release the pointer.
  */
-export type GameState = 'title' | 'inspecting' | 'clipboard' | 'submit' | 'paused' | 'report';
+export type GameState = 'title' | 'briefing' | 'inspecting' | 'clipboard' | 'submit' | 'paused' | 'report';
+
+/** States that release the pointer on purpose, so losing the lock doesn't pause. */
+const UNLOCKED_STATES: ReadonlySet<GameState> = new Set(['briefing', 'clipboard', 'submit', 'report']);
 
 export interface GameOptions {
   debug?: boolean;
@@ -53,6 +58,8 @@ export class Game {
   private readonly flashlight: THREE.SpotLight;
   private readonly submitDialog: SubmitDialog;
   private readonly reportScreen: ReportScreen;
+  private readonly briefingScreen: BriefingScreen;
+  readonly briefing: Briefing;
   private readonly inspectables: Inspectable[];
   /** The defects seeded this run. */
   readonly defects: ActiveDefect[];
@@ -103,12 +110,17 @@ export class Game {
     this.clipboardPanel = new ClipboardPanel(container);
     this.submitDialog = new SubmitDialog(container);
     this.reportScreen = new ReportScreen(container);
+    this.briefing = buildBriefing(level, opts.seed, opts.difficulty);
+    this.briefingScreen = new BriefingScreen(container);
     this.updateProgress();
     if (opts.debug) this.hud.setDebugTruth(this.debugTruthLines());
 
     this.overlay = new Overlay(container);
-    this.overlay.show(GAME_TITLE, `${level.name} · seed ${opts.seed} · ${opts.difficulty} · click to start inspecting`);
-    this.overlay.el.addEventListener('click', () => this.player.controls.lock());
+    this.overlay.show(GAME_TITLE, `${level.name} · seed ${opts.seed} · ${opts.difficulty} · click to read the work order`);
+    this.overlay.el.addEventListener('click', () => {
+      if (this.state === 'title') this.openBriefing();
+      else this.player.controls.lock();
+    });
     this.player.controls.addEventListener('lock', () => {
       // Drop the click that (re)locked the pointer so it doesn't fire the equipped tool.
       this.input.clear();
@@ -118,8 +130,7 @@ export class Game {
     });
     this.player.controls.addEventListener('unlock', () => {
       this.input.clear();
-      // The clipboard, submit dialog, and report release the pointer on purpose; don't pause.
-      if (this.state === 'clipboard' || this.state === 'submit' || this.state === 'report') return;
+      if (UNLOCKED_STATES.has(this.state)) return;
       this.pause();
     });
     document.addEventListener('pointerlockerror', () => {
@@ -171,9 +182,11 @@ export class Game {
     const use = this.input.consumePress('Mouse0');
     const inspect = this.input.consumePress('KeyE');
     const submit = this.input.consumePress('KeyR');
+    const brief = this.input.consumePress('KeyB');
     if (use && this.tool) this.useToolOn(this.tool, target);
     if (inspect && target) this.openClipboard(target);
     else if (submit) this.openSubmit();
+    else if (brief) this.openBriefing();
   }
 
   /** Number keys equip a tool; pressing the equipped tool's key again puts it away. */
@@ -232,6 +245,20 @@ export class Game {
   private closeClipboard(): void {
     this.updateProgress();
     this.resumeInspecting();
+  }
+
+  /** Before the run, the work order leads into the inspection; mid-run (B), it's a reference. */
+  private openBriefing(): void {
+    const first = this.state === 'title';
+    this.state = 'briefing';
+    this.overlay.hide();
+    this.hud.setTarget(null);
+    if (this.player.controls.isLocked) this.player.controls.unlock();
+    this.briefingScreen.open({
+      briefing: this.briefing,
+      startLabel: first ? 'Start inspection' : 'Back to work',
+      onStart: () => this.resumeInspecting(),
+    });
   }
 
   private openSubmit(): void {

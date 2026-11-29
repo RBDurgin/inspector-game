@@ -186,8 +186,21 @@ high loop or air gap · hot and cold supplies reversed.
    report: a grade, points, a verdict line, and each item's tag, truth, outcome, points, and quip. It also offers
    "Same house again" and "Next inspection", which reload with the same or a new seed. `?debug=1` shows the
    seeded truth in a red corner box, and `window.game.submitReport('fail')` scores the report from the console.
-7. **M6 Elm Street level**: kitchen + bathroom + utility room (panel, water heater) with about 25 inspectables
+7. **M6 Elm Street level** ✅: kitchen + bathroom + utility room (panel, water heater) with about 25 inspectables
    and a briefing screen.
+   Done. Elm Street has 25 inspectables: kitchen 10 (sink, two GFCI counter receptacles, disposal switch, range hood
+   junction box, four wall receptacles, light switch), bathroom 5 (vanity, toilet, GFCI receptacle, switch, exhaust
+   fan junction box), utility 6 (panel, water heater, laundry sink, GFCI washer receptacle, junction box, switch),
+   and hall 4 (three receptacles, switch). The toilet has no candidates, so it is always compliant. A new
+   `junction-box` fixture kind (prop `cover`) carries `E-JBOX-COVER`: the open box shows wire nuts, the clipboard says
+   so by eye, and the flashlight sees the splices. The laundry sink makes the washer receptacle need GFCI. Every
+   codebook violation except `E-SPACING` can now be seeded; spacing is a layout rule, so it stays unseeded until a
+   level variant (or a removable-receptacle prop) exists. `LevelDef.briefing` holds the work order's flavor (permit,
+   contractor, scope, contractor's note). The pure `inspection/briefing.ts` adds the per-room, per-trade item counts
+   (derived from the inspectables) and the scoring rules (from `POINTS`). The flow is now Title → Briefing →
+   Inspecting: clicking the title opens the work order, and Enter or its button starts the inspection (pointer lock).
+   **B** reopens it mid-run (game state `briefing`, not a pause). Tests check that every item can be aimed at from a
+   reachable standing or crouching spot, and that the briefing counts match the level.
 8. **M7 Polish**: title screen, sound effects, tuned difficulty presets, seed shown/entered on the title screen.
 
 Later (v2+): framing trade, contractor dialogue, bribes and reputation, multiple job sites, GLTF art, career mode.

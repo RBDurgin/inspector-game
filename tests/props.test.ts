@@ -47,6 +47,7 @@ describe('observe', () => {
       'No cleanout on the drain',
     ]);
     expect(observe(resolveFixture(def('water-heater', { tprEndThreaded: true })))).toEqual(['TPR pipe end: threaded']);
+    expect(observe(resolveFixture(def('junction-box', { cover: false })))[0]).toMatch(/No cover/);
     expect(observe(resolveFixture(def('toilet')))).toEqual([]);
   });
 });

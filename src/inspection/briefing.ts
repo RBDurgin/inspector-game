@@ -1,0 +1,61 @@
+// Pure: the work order shown before an inspection. Flavor text comes from the level's `briefing`; the room-by-room
+// item counts are derived from the inspectables, so they can't drift from the level.
+import { FIXTURE_TRADE, type Trade } from '../data/codebook';
+import type { LevelDef } from '../world/levelTypes';
+import { POINTS } from '../scoring/scoring';
+import type { Difficulty } from '../scoring/seed';
+import { roomOf } from './tools/layout';
+
+export interface BriefingRoom {
+  name: string;
+  counts: Record<Trade, number>;
+}
+
+export interface Briefing {
+  address: string;
+  permit: string;
+  contractor: string;
+  scope: string;
+  contractorNote: string;
+  /** Rooms with at least one item to inspect, in level order. */
+  rooms: BriefingRoom[];
+  total: number;
+  seed: number;
+  difficulty: Difficulty;
+  /** How the report is scored, one rule per line. */
+  scoring: string[];
+}
+
+const signed = (n: number): string => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);
+
+export function scoringRules(): string[] {
+  return [
+    `${signed(POINTS.correct)} for each defect cited correctly`,
+    `${signed(POINTS.wrongCite)} for flagging a real defect under the wrong violation`,
+    `${signed(POINTS.falseFlag)} for citing compliant work`,
+    `${signed(POINTS.missed)} for each defect you miss`,
+    `${signed(POINTS.verdictCorrect)} / ${signed(POINTS.verdictWrong)} for the right / wrong PASS or FAIL verdict`,
+  ];
+}
+
+/** Throws if an inspectable isn't inside any room (a level data bug). */
+export function buildBriefing(level: LevelDef, seed: number, difficulty: Difficulty): Briefing {
+  const counts = new Map(level.rooms.map((r) => [r.id, { electrical: 0, plumbing: 0 } as Record<Trade, number>]));
+  for (const def of level.inspectables) {
+    const room = roomOf(level, def);
+    if (!room) throw new Error(`${def.id} is not inside a room`);
+    counts.get(room.id)![FIXTURE_TRADE[def.fixture]]++;
+  }
+  const rooms = level.rooms
+    .map((r) => ({ name: r.name, counts: counts.get(r.id)! }))
+    .filter((r) => r.counts.electrical + r.counts.plumbing > 0);
+  return {
+    address: level.name,
+    ...level.briefing,
+    rooms,
+    total: level.inspectables.length,
+    seed,
+    difficulty,
+    scoring: scoringRules(),
+  };
+}

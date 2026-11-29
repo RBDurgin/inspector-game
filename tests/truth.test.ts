@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TEST_BRIEFING } from './helpers';
 import { violationsOf } from '../src/inspection/truth';
 import { resolveFixture, type PropOverrides } from '../src/inspection/props';
 import { elmStreet } from '../src/data/levels/elm-street';
@@ -25,6 +26,7 @@ const room = (inspectables: InspectableDef[]): LevelDef => ({
   wallColor: 0,
   rooms: [{ id: 'r', name: 'R', min: { x: 0, z: 0 }, max: { x: 8, z: 4 }, floorColor: 0 }],
   walls: [],
+  briefing: TEST_BRIEFING,
   inspectables,
 });
 
@@ -77,5 +79,8 @@ describe('violationsOf', () => {
     expect(truthOf(lvl, wh, { tprEndHeightIn: 6.5 })).toEqual(['P-TPR-DISCHARGE']);
     const sw: InspectableDef = { id: 'sw', name: 'sw', fixture: 'switch', transform: { pos: { x: 4, y: 1.2, z: FACE } } };
     expect(truthOf(lvl, sw, { coverPlate: false })).toEqual(['E-COVER-PLATE']);
+    const jb: InspectableDef = { id: 'jb', name: 'jb', fixture: 'junction-box', transform: { pos: { x: 4, y: 2.2, z: FACE } } };
+    expect(truthOf(lvl, jb)).toEqual([]);
+    expect(truthOf(lvl, jb, { cover: false })).toEqual(['E-JBOX-COVER']);
   });
 });

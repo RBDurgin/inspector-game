@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import type { FixtureState } from '../../inspection/props';
-import { lightSwitch, outlet, panel } from './electrical';
+import { junctionBox, lightSwitch, outlet, panel } from './electrical';
 import { sink, toilet, waterHeater } from './plumbing';
 
 /** Builds a fixture from its resolved state, in its local frame: back-center at the origin, front facing +z. */
@@ -10,6 +10,8 @@ export function createFixture(state: FixtureState): THREE.Group {
       return outlet(state.props);
     case 'switch':
       return lightSwitch(state.props);
+    case 'junction-box':
+      return junctionBox(state.props);
     case 'panel':
       return panel();
     case 'sink':
