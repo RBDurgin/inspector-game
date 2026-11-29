@@ -1,0 +1,132 @@
+# Building Inspector — 3D First-Person Game Plan
+
+## Context
+A new side project (an empty repo at `/workspace/gc-game`) for practicing AI-assisted development. The player is a
+building inspector. They walk a jobsite in first person, inspect the tradeswork, use tools to find hidden
+defects, cite code violations, and submit a pass/fail report. The game scores what they caught.
+
+Decisions so far:
+- **Engine:** Three.js + TypeScript (Vite), running in the browser.
+- **Tone:** code rules loosely based on IRC/NEC, with humor in the inspector's citations and the contractors' excuses.
+- **v1 trades:** Electrical and Plumbing. Framing comes in v2.
+- **Mechanics:** look → use tools → cite → report. No contractor dialogue in v1.
+
+**First implementation step:** copy this plan to `docs/PLAN.md` and add a short `CLAUDE.md` that points to it.
+A new session can then pick up the work from the repo alone.
+
+---
+
+## Tech stack
+- `vite`, `typescript` (strict), and `three` + `@types/three`
+- `three/examples/jsm/controls/PointerLockControls` for mouse-look
+- Collision: custom capsule-vs-AABB against the level's box colliders. The levels are built from primitives, so
+  this is enough and avoids a physics dependency. If levels get complex, upgrade to `three-mesh-bvh` or Rapier.
+- UI: an HTML/CSS overlay on top of the canvas for the HUD, clipboard, and screens. No 3D GUI library.
+- `vitest` for the pure-logic tests.
+- No art assets in v1. Fixtures (outlets, sinks, pipes, panel) are procedural primitives with simple materials.
+  GLTF can be added later.
+
+## Project structure
+```
+docs/PLAN.md                  # this plan
+CLAUDE.md                     # pointer to the plan + conventions
+index.html
+src/
+  main.ts                     # bootstrap
+  core/Game.ts                # renderer, loop, state machine (Title → Briefing → Inspecting → Report)
+  core/Input.ts               # key/mouse state, pointer lock
+  player/FirstPersonController.ts  # WASD + crouch, capsule collision, eye height
+  world/LevelBuilder.ts       # turns level data into meshes + colliders + inspectables
+  world/fixtures/*.ts         # factories: wall, floor, outlet, switch, panel, sink, toilet, pipe, water heater
+  inspection/Inspectable.ts   # runtime object: mesh(es), props, seeded defects
+  inspection/Interaction.ts   # center-screen raycast, hover highlight, "E to inspect"
+  inspection/tools/           # Tool interface + TapeMeasure, OutletTester, Level, Flashlight
+  inspection/Clipboard.ts     # tagging state: inspectable → chosen violation | "OK"
+  data/codebook.ts            # violation catalog (id, trade, section, title, description, quip)
+  data/levels/elm-street.ts   # first level: kitchen, bathroom, utility room
+  scoring/scoring.ts          # pure: tags + truth → score, misses, false flags
+  scoring/seed.ts             # pure: seeded RNG picks which defects are active this run
+  ui/hud.ts, ui/clipboardPanel.ts, ui/screens.ts, ui/styles.css
+tests/                        # vitest: scoring, seeding, tool readings
+```
+
+## Core data model
+```ts
+type Trade = 'electrical' | 'plumbing';
+
+interface Violation {          // data/codebook.ts
+  id: string;                  // 'E-GFCI-KITCHEN'
+  trade: Trade;
+  section: string;             // in-game "UIC 210.8" (notes the real NEC/IRC ref it's based on)
+  title: string;
+  description: string;
+  detection: 'visual' | ToolId; // what reveals it
+  quip: string;                // inspector's snarky line on the report
+}
+
+interface InspectableDef {     // in level data
+  id: string;
+  fixture: FixtureKind;        // 'outlet' | 'panel' | 'drain' | ...
+  transform: { pos: Vec3; rotY?: number };
+  props: Record<string, number | string | boolean>; // heightIn, slopeInPerFt, wiring:'ok'|'reversed'|'openGround', gfci:bool...
+  candidateDefects: { violation: string; apply: Partial<props> }[]; // possible defects, applied by the seed
+}
+```
+Each run, `seed.ts` activates a subset of the candidate defects (difficulty sets how many), and the matching
+`apply` overrides change the props. Fixture factories render from the props: a reversed-slope pipe really
+tilts, and a missing cover plate leaves out the plate mesh. Tools read the props. Replays differ but stay deterministic for
+a given seed.
+
+## Tools (number keys 1–4, use with left-click)
+| Tool | Reveals |
+|---|---|
+| Tape measure | distances: outlet spacing along wall, distance from sink to outlet, TPR pipe end height above floor |
+| Outlet tester | wiring: open ground, reversed polarity, GFCI not tripping |
+| Level | slope reading on drain pipes (in/ft), including reversed slope |
+| Flashlight | lights dark spaces (under sink, panel interior, crawlspace), so visual defects can be seen |
+
+Inspecting with **E** opens the clipboard for the aimed item. It shows the item's tool readings and a violation
+list filtered by trade. The player picks one, or marks the item "Looks OK". Tags can be edited until the report
+is submitted.
+
+## v1 violation catalog (≈16 items; based on real code, simplified)
+**Electrical:** no GFCI near the kitchen/bath sink (NEC 210.8) · reversed polarity · open ground ·
+receptacle spacing > 12 ft along a wall (210.52) · missing cover plate · junction box without a cover (314.28) ·
+unlabeled panel breakers (408.4) · double-tapped breaker · 14 AWG wire on a 20 A breaker (240.4(D)).
+**Plumbing:** S-trap (IRC P3201.6) · drain slope < ¼"/ft or reversed (P3005.3) · no vent / inaccessible AAV ·
+TPR discharge ending > 6" above the floor or threaded (P2804.6.1) · missing cleanout · dishwasher drain with no
+high loop or air gap · hot and cold supplies reversed.
+
+## Scoring
+- +100 for a correct citation; +50 for flagging a real defect but citing the wrong violation
+- −75 for a false flag on a compliant item (being harsh on good work costs you)
+- −50 for each defect missed
+- Final verdict: the player chooses PASS or FAIL. FAIL is correct when any defect exists. A wrong verdict is a big penalty.
+- The report screen lists every item with the player's tag, the truth, and the quip. It also shows a grade (A–F).
+- All of this lives in the pure `scoring.ts` and is unit-tested.
+
+## Milestones
+1. **M0 Scaffold** ✅: Vite + TS + Three + Vitest, `npm run dev/build/test`, `docs/PLAN.md`, `CLAUDE.md`, first commit.
+   Done with vite 8, typescript 7, three 0.187, vitest 5. `tsconfig` is strict and also sets `noUncheckedIndexedAccess`
+   and `exactOptionalPropertyTypes`. `npm run build` runs `tsc --noEmit` before `vite build`. `src/main.ts` is a placeholder
+   spinning-cube scene that M1 replaces with `core/Game.ts`.
+2. **M1 Walkable room**: renderer, lighting, `LevelBuilder` making walls and floors from data, pointer-lock FPS
+   controller with collision.
+3. **M2 Interaction**: center reticle, raycast hover highlight, "E to inspect" prompt on inspectables.
+4. **M3 Codebook + Clipboard**: violation catalog, clipboard panel, tagging state.
+5. **M4 Tools**: tool interface and the four tools, tool HUD, readings shown on the clipboard.
+6. **M5 Seeding + Report**: seeded defect activation, submit-report flow, scoring, report screen.
+7. **M6 Elm Street level**: kitchen + bathroom + utility room (panel, water heater) with about 25 inspectables
+   and a briefing screen.
+8. **M7 Polish**: title screen, sound effects, tuned difficulty presets, seed shown/entered on the title screen.
+
+Later (v2+): framing trade, contractor dialogue, bribes and reputation, multiple job sites, GLTF art, career mode.
+
+## Verification
+- `npm test`: Vitest covers `scoring.ts` (correct, wrong-cite, false-flag, miss, and verdict cases), `seed.ts`
+  (the same seed gives the same defects; the difficulty count is respected), and the tool reading functions.
+- `npm run build` must type-check cleanly.
+- Manual check with `npm run dev` at each milestone: walk around without passing through walls, hover and
+  inspect an item, use each tool on a known-defective item, tag the items, submit, and confirm the report matches
+  the seeded truth. Use a fixed debug seed (for example `?seed=1&debug=1` showing the truth overlay) to check
+  this quickly.
