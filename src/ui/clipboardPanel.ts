@@ -1,6 +1,7 @@
 // The clipboard: an HTML panel for tagging one inspectable. Mouse and keyboard both work.
 import { TRADE_NAMES, type Trade } from '../data/codebook';
 import type { Tag } from '../inspection/Clipboard';
+import { TOOL_NAMES, type Reading } from '../inspection/tools/types';
 import {
   clipboardOptions,
   initialSelection,
@@ -14,8 +15,10 @@ export interface ClipboardRequest {
   name: string;
   trade: Trade;
   current: Tag | undefined;
-  /** Tool readings recorded for the item (M4 fills these in). */
-  readings: readonly string[];
+  /** What the inspector sees by eye. */
+  observations: readonly string[];
+  /** Tool readings taken on the item so far, in tool order. */
+  readings: readonly Reading[];
   onTag: (tag: Tag) => void;
   onClear: () => void;
   /** Called once whenever the panel closes, whatever closed it. */
@@ -132,13 +135,16 @@ export class ClipboardPanel {
 
     const readings = el('section', 'clipboard-readings');
     readings.append(el('h3', '', 'Readings'));
-    if (req.readings.length === 0) {
-      readings.append(el('p', 'muted', 'No tool readings yet.'));
-    } else {
-      const ul = el('ul', '');
-      for (const r of req.readings) ul.append(el('li', '', r));
-      readings.append(ul);
+    const groups: { label: string; lines: readonly string[] }[] = [];
+    if (req.observations.length > 0) groups.push({ label: 'By eye', lines: req.observations });
+    for (const r of req.readings) groups.push({ label: TOOL_NAMES[r.tool], lines: r.lines });
+    const dl = el('dl', '');
+    for (const g of groups) {
+      dl.append(el('dt', '', g.label));
+      for (const line of g.lines) dl.append(el('dd', '', line));
     }
+    readings.append(dl);
+    if (req.readings.length === 0) readings.append(el('p', 'muted', 'No tool readings yet. Aim a tool (1–4) and click.'));
 
     const list = el('ol', 'clipboard-options');
     this.rows = this.options.map((opt, i) => {

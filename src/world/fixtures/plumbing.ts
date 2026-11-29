@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { FIXTURE_SPECS } from './specs';
 import { block, cylinder, mat } from './parts';
+import type { WaterHeaterProps } from '../../inspection/props';
+import { M_PER_IN } from '../../inspection/tools/units';
 
 /** Base cabinet with a countertop, a basin, and a faucet. Used for the kitchen sink and the bath vanity. */
 export function sink(): THREE.Group {
@@ -33,8 +35,8 @@ export function toilet(): THREE.Group {
   return g;
 }
 
-/** Tank water heater with supply pipes and a TPR valve. */
-export function waterHeater(): THREE.Group {
+/** Tank water heater with supply pipes, a TPR valve, and its discharge pipe running down the front-right. */
+export function waterHeater(props: WaterHeaterProps): THREE.Group {
   const { w, h, d } = FIXTURE_SPECS['water-heater'].size;
   const g = new THREE.Group();
   const r = w / 2 - 0.01;
@@ -42,6 +44,14 @@ export function waterHeater(): THREE.Group {
   const copper = mat(0xb87333, 0.35, 0.8);
   g.add(cylinder(0.012, 0.1, -0.1, h - 0.1, d / 2, copper, 10));
   g.add(cylinder(0.012, 0.1, 0.1, h - 0.1, d / 2, copper, 10));
-  g.add(block(0.04, 0.04, 0.06, r - 0.03, h - 0.35, d / 2 - 0.02, mat(0xb5a642, 0.4, 0.8))); // TPR valve
+  // TPR valve on the tank's front-right shoulder (45°), with the discharge pipe dropping just outside the tank.
+  const valveY = h - 0.35;
+  const off = r * Math.SQRT1_2;
+  g.add(block(0.04, 0.04, 0.04, off - 0.02, valveY, d / 2 + off - 0.02, mat(0xb5a642, 0.4, 0.8)));
+  const px = off + 0.015;
+  const pz = d / 2 + off + 0.015;
+  const endY = Math.max(0.01, props.tprEndHeightIn * M_PER_IN);
+  if (endY < valveY) g.add(cylinder(0.011, valveY - endY, px, endY, pz, copper, 10));
+  if (props.tprEndThreaded) g.add(cylinder(0.014, 0.025, px, endY, pz, mat(0x8a6a2a, 0.5, 0.8), 10));
   return g;
 }

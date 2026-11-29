@@ -6,6 +6,7 @@ import { boxMesh } from './fixtures/structure';
 import { createFixture } from './fixtures';
 import { fixtureColliders, fixtureHitbox } from './fixtures/specs';
 import { Inspectable } from '../inspection/Inspectable';
+import { resolveFixture } from '../inspection/props';
 
 export interface BuiltLevel {
   root: THREE.Group;
@@ -75,12 +76,13 @@ export function buildLevel(level: LevelDef, opts: { debug?: boolean } = {}): Bui
 
   const inspectables: Inspectable[] = [];
   for (const def of level.inspectables) {
-    const obj = createFixture(def.fixture);
+    const state = resolveFixture(def);
+    const obj = createFixture(state);
     obj.name = `inspectable:${def.id}`;
     obj.position.set(def.transform.pos.x, def.transform.pos.y, def.transform.pos.z);
     obj.rotation.y = THREE.MathUtils.degToRad(def.transform.rotY ?? 0);
     root.add(obj);
-    inspectables.push(new Inspectable(def, obj, fixtureHitbox(def)));
+    inspectables.push(new Inspectable(def, state, obj, fixtureHitbox(def)));
   }
   colliders.push(...fixtureColliders(level.inspectables));
 

@@ -1,18 +1,22 @@
 import type * as THREE from 'three';
-import type { FixtureKind } from '../levelTypes';
+import type { FixtureState } from '../../inspection/props';
 import { lightSwitch, outlet, panel } from './electrical';
 import { sink, toilet, waterHeater } from './plumbing';
 
-const FACTORIES: Record<FixtureKind, () => THREE.Group> = {
-  outlet,
-  switch: lightSwitch,
-  panel,
-  sink,
-  toilet,
-  'water-heater': waterHeater,
-};
-
-/** Builds a fixture in its local frame: back-center at the origin, front facing +z. */
-export function createFixture(kind: FixtureKind): THREE.Group {
-  return FACTORIES[kind]();
+/** Builds a fixture from its resolved state, in its local frame: back-center at the origin, front facing +z. */
+export function createFixture(state: FixtureState): THREE.Group {
+  switch (state.kind) {
+    case 'outlet':
+      return outlet(state.props);
+    case 'switch':
+      return lightSwitch(state.props);
+    case 'panel':
+      return panel();
+    case 'sink':
+      return sink();
+    case 'toilet':
+      return toilet();
+    case 'water-heater':
+      return waterHeater(state.props);
+  }
 }

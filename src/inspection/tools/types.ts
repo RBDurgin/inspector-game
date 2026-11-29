@@ -1,4 +1,7 @@
-/** The inspector's tools (number keys 1–4). M4 adds the Tool interface and the readings. */
+import type { InspectableDef, LevelDef } from '../../world/levelTypes';
+import type { FixtureState } from '../props';
+
+/** The inspector's tools (number keys 1–4, used with left-click). */
 export const TOOL_IDS = ['tape', 'tester', 'level', 'flashlight'] as const;
 export type ToolId = (typeof TOOL_IDS)[number];
 
@@ -8,3 +11,29 @@ export const TOOL_NAMES: Record<ToolId, string> = {
   level: 'Level',
   flashlight: 'Flashlight',
 };
+
+/** What a tool reads from: the aimed item's definition and resolved state, plus the level for measurements. */
+export interface ToolContext {
+  def: InspectableDef;
+  state: FixtureState;
+  level: LevelDef;
+}
+
+/** A tool's findings on one item. Readings state facts; deciding whether they break code is the player's job. */
+export interface Reading {
+  tool: ToolId;
+  lines: string[];
+}
+
+export type ToolResult = { ok: true; reading: Reading } | { ok: false; message: string };
+
+export interface Tool {
+  id: ToolId;
+  name: string;
+  /** Keyboard shortcut, "1"–"4". */
+  key: string;
+  use(ctx: ToolContext): ToolResult;
+}
+
+export const reading = (tool: ToolId, ...lines: string[]): ToolResult => ({ ok: true, reading: { tool, lines } });
+export const notApplicable = (message: string): ToolResult => ({ ok: false, message });

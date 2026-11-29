@@ -13,6 +13,10 @@ import type { LevelDef } from '../../world/levelTypes';
 //
 // Inspectables: `pos` is the back-center of each fixture at its base, sitting on a wall's inner face
 // (walls are 0.15 m thick, so faces are 0.075 m off the wall line). M6 fills in the full set (~25).
+//
+// Props marked "M4 demo defect" are fixed defects so every tool has something to find. M5 moves them into
+// seeded `candidateDefects` and leaves the base props compliant. Note the kitchen's west wall receptacle is
+// more than 6 ft from both corners, so it breaks the spacing rule by layout alone; M6 re-lays the kitchen.
 
 const DOOR = { width: 0.9, height: 2.05 } as const;
 const FACE = 0.075; // half the wall thickness
@@ -62,12 +66,19 @@ export const elmStreet: LevelDef = {
   ],
   inspectables: [
     // Kitchen
-    { id: 'kitchen-sink', name: 'Kitchen sink', fixture: 'sink', transform: { pos: { x: 2.5, y: 0, z: FACE } } },
+    {
+      id: 'kitchen-sink',
+      name: 'Kitchen sink',
+      fixture: 'sink',
+      transform: { pos: { x: 2.5, y: 0, z: FACE } },
+      props: { dishwasher: 'high-loop', drainSlopeInPerFt: -0.125 }, // M4 demo defect: reversed slope
+    },
     {
       id: 'kitchen-counter-outlet',
       name: 'Counter receptacle',
       fixture: 'outlet',
       transform: { pos: { x: 1.5, y: 1.05, z: FACE } },
+      props: { gfci: true },
     },
     {
       id: 'kitchen-wall-outlet',
@@ -80,6 +91,7 @@ export const elmStreet: LevelDef = {
       name: 'Kitchen light switch',
       fixture: 'switch',
       transform: { pos: { x: 1.8, y: 1.2, z: 5 - FACE }, rotY: 180 },
+      props: { coverPlate: false }, // M4 demo defect
     },
     // Bathroom
     { id: 'bath-vanity', name: 'Bathroom vanity', fixture: 'sink', transform: { pos: { x: 5.6, y: 0, z: FACE } } },
@@ -89,6 +101,7 @@ export const elmStreet: LevelDef = {
       name: 'Bathroom receptacle',
       fixture: 'outlet',
       transform: { pos: { x: 5 + FACE, y: 1.05, z: 0.9 }, rotY: 90 },
+      props: { gfci: true, wiring: 'reversed' }, // M4 demo defect: reversed polarity
     },
     // Utility
     {
@@ -96,12 +109,14 @@ export const elmStreet: LevelDef = {
       name: 'Main panel',
       fixture: 'panel',
       transform: { pos: { x: 10 - FACE, y: 1.2, z: 2 }, rotY: -90 },
+      props: { doubleTap: true }, // M4 demo defect
     },
     {
       id: 'utility-water-heater',
       name: 'Water heater',
       fixture: 'water-heater',
       transform: { pos: { x: 8.2, y: 0, z: FACE } },
+      props: { tprEndHeightIn: 18 }, // M4 demo defect: ends too high
     },
   ],
 };

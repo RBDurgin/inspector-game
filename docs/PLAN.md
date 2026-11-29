@@ -146,7 +146,27 @@ high loop or air gap · hot and cold supplies reversed.
    state `clipboard`, not a pause), and closing it re-locks. If the browser refuses the re-lock (e.g. after Esc), the
    game shows the pause screen. The HUD prompt shows the hovered item's tag, and a corner counter shows tagged/total.
    The Readings section is a placeholder until M4.
-5. **M4 Tools**: tool interface and the four tools, tool HUD, readings shown on the clipboard.
+5. **M4 Tools** ✅: tool interface and the four tools, tool HUD, readings shown on the clipboard.
+   Done. The pure `inspection/props.ts` defines typed props per fixture kind with compliant defaults (e.g. outlet
+   `wiring`/`gfci`/`coverPlate`, sink `trap`/`drainSlopeInPerFt`/`vent`/`cleanout`/`dishwasher`/`supplies`, panel
+   `labeled`/`doubleTap`/`undersizedWire`, water heater `tprEndHeightIn`/`tprEndThreaded`). `resolveFixture(def,
+   overrides)` merges defaults → level `props` → overrides (M5's defects go there) and rejects unknown props, wrong
+   types, and bad enum values; it returns a `FixtureState` union that tools and mesh factories switch on. Each tool
+   in `inspection/tools/` implements `Tool.use(ctx) → ToolResult`: a `Reading` (plain facts, never the verdict) or
+   a "doesn't apply here" message. Tape: receptacle height, nearest sink in the same room, distance along the wall
+   to the next receptacle or corner on each side (`tools/layout.ts`; doorways don't break the run, and runs don't
+   continue around corners), switch/panel heights, toilet centerline, TPR end height. Tester: CORRECT / HOT/NEU
+   REVERSE / OPEN GROUND plus a GFCI test. Level: trap-arm slope to 1/16"/ft (negative = uphill). Flashlight: under
+   sinks (trap, vent, dishwasher drain) and the panel interior (double tap, 14 AWG on 20 A); it is also a
+   camera-mounted SpotLight while equipped. The codebook's `visual` defects come from `inspection/observe.ts` ("By
+   eye" lines on the clipboard). `ReadingLog` keeps the latest reading per tool per item. Controls: 1–4 equip a
+   tool (same key holsters), left-click uses it on the aimed item (`Input` records mouse buttons as `Mouse0`..),
+   and the reading pops up as a toast and is listed on the clipboard. Fixture meshes now build from their state:
+   a missing cover plate shows the open box, and the water heater's TPR pipe ends at its prop height (threaded
+   ends get a collar). Elm Street carries five fixed "M4 demo defects" in its props (reversed bath receptacle,
+   uphill kitchen trap arm, kitchen switch without a plate, double-tapped panel, TPR ending 18" up); M5 must move
+   them into seeded `candidateDefects`. Receptacle spacing is decided by layout, not props: the kitchen's west
+   wall receptacle is already more than 6 ft from both corners, so M5/M6 must treat it as a defect or re-lay it.
 6. **M5 Seeding + Report**: seeded defect activation, submit-report flow, scoring, report screen.
 7. **M6 Elm Street level**: kitchen + bathroom + utility room (panel, water heater) with about 25 inspectables
    and a briefing screen.

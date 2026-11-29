@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import type { Box } from '../world/geometry';
 import type { InspectableDef } from '../world/levelTypes';
+import type { FixtureState } from './props';
 
 const HIGHLIGHT = new THREE.Color(0x4a3400);
 
-/** Runtime inspectable: its level data, its meshes, and the box the reticle aims at. */
+/** Runtime inspectable: its level data, resolved state (what tools read), its meshes, and the box the reticle aims at. */
 export class Inspectable {
   private readonly materials: THREE.MeshStandardMaterial[] = [];
   private highlighted = false;
 
   constructor(
     readonly def: InspectableDef,
+    readonly state: FixtureState,
     readonly object: THREE.Object3D,
     readonly hitbox: Box,
   ) {

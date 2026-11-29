@@ -12,6 +12,10 @@ import { Clipboard } from '../inspection/Clipboard';
 import { tagLabel } from '../inspection/clipboardView';
 import { FIXTURE_TRADE } from '../data/codebook';
 import { ClipboardPanel } from '../ui/clipboardPanel';
+import { ReadingLog } from '../inspection/readingLog';
+import { observe } from '../inspection/observe';
+import { TOOLS, useTool } from '../inspection/tools';
+import { TOOL_IDS, type ToolId } from '../inspection/tools/types';
 
 /**
  * Title → Briefing → Inspecting → Report (Briefing and Report arrive in later milestones). While inspecting,
@@ -36,10 +40,17 @@ export class Game {
   private readonly interaction: Interaction;
   private readonly clipboard: Clipboard;
   private readonly clipboardPanel: ClipboardPanel;
+  private readonly readings = new ReadingLog();
+  private readonly flashlight: THREE.SpotLight;
   private readonly timer = new THREE.Timer();
   private state: GameState = 'title';
+  private tool: ToolId | null = null;
 
-  constructor(container: HTMLElement, level: LevelDef, opts: GameOptions = {}) {
+  constructor(
+    container: HTMLElement,
+    private readonly level: LevelDef,
+    opts: GameOptions = {},
+  ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -54,6 +65,13 @@ export class Game {
     this.scene.add(sun);
 
     this.camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 300);
+    // The camera joins the scene so the flashlight (its child) lights the world.
+    this.scene.add(this.camera);
+    this.flashlight = new THREE.SpotLight(0xfff6e0, 3, 10, 0.32, 0.45, 1.5);
+    this.flashlight.position.set(0.12, -0.08, 0);
+    this.flashlight.target.position.set(0, 0, -1);
+    this.flashlight.visible = false;
+    this.camera.add(this.flashlight, this.flashlight.target);
 
     const built = buildLevel(level, opts.debug ? { debug: true } : {});
     this.scene.add(built.root);
@@ -69,6 +87,8 @@ export class Game {
     this.overlay.show(GAME_TITLE, `${level.name} · click to start inspecting`);
     this.overlay.el.addEventListener('click', () => this.player.controls.lock());
     this.player.controls.addEventListener('lock', () => {
+      // Drop the click that (re)locked the pointer so it doesn't fire the equipped tool.
+      this.input.clear();
       this.state = 'inspecting';
       this.overlay.hide();
       this.hud.setVisible(true);
@@ -95,6 +115,11 @@ export class Game {
     return this.clipboard;
   }
 
+  /** Tool readings taken so far (exposed for debugging). */
+  get toolReadings(): ReadingLog {
+    return this.readings;
+  }
+
   start(): void {
     this.renderer.setAnimationLoop((t: number) => this.frame(t));
   }
@@ -110,12 +135,46 @@ export class Game {
   }
 
   private updateInteraction(): void {
+    this.updateToolSelection();
     const target = this.interaction.update(this.camera);
     const tag = target ? this.clipboard.get(target.id) : undefined;
-    this.hud.setTarget(target?.def.name ?? null, tag ? tagLabel(tag) : null);
-    // Always consume E so a press aimed at nothing doesn't fire later on the next hover.
+    this.hud.setTarget(target?.def.name ?? null, tag ? tagLabel(tag) : null, this.tool ? TOOLS[this.tool].name : null);
+    // Always consume presses so one aimed at nothing doesn't fire later on the next hover.
+    const use = this.input.consumePress('Mouse0');
     const inspect = this.input.consumePress('KeyE');
+    if (use && this.tool) this.useToolOn(this.tool, target);
     if (inspect && target) this.openClipboard(target);
+  }
+
+  /** Number keys equip a tool; pressing the equipped tool's key again puts it away. */
+  private updateToolSelection(): void {
+    for (const id of TOOL_IDS) {
+      const key = TOOLS[id].key;
+      if (!this.input.consumePress(`Digit${key}`) && !this.input.consumePress(`Numpad${key}`)) continue;
+      this.setTool(id === this.tool ? null : id);
+    }
+  }
+
+  private setTool(tool: ToolId | null): void {
+    this.tool = tool;
+    this.flashlight.visible = tool === 'flashlight';
+    this.hud.setTool(tool);
+  }
+
+  private useToolOn(tool: ToolId, target: Inspectable | null): void {
+    const name = TOOLS[tool].name;
+    if (!target) {
+      // The flashlight is useful on its own; the others need something to measure.
+      if (tool !== 'flashlight') this.hud.toast(`Aim at a fixture to use the ${name.toLowerCase()}.`);
+      return;
+    }
+    const result = useTool(tool, { def: target.def, state: target.state, level: this.level });
+    if (!result.ok) {
+      this.hud.toast(result.message);
+      return;
+    }
+    this.readings.record(target.id, result.reading);
+    this.hud.toastReading(`${name} · ${target.def.name}`, result.reading.lines);
   }
 
   private openClipboard(target: Inspectable): void {
@@ -126,7 +185,8 @@ export class Game {
       name: target.def.name,
       trade: FIXTURE_TRADE[target.def.fixture],
       current: this.clipboard.get(target.id),
-      readings: [],
+      observations: observe(target.state),
+      readings: this.readings.get(target.id),
       onTag: (tag) => {
         this.clipboard.set(target.id, tag);
         this.hud.toast(`${target.def.name}: ${tagLabel(tag)}`);

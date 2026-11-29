@@ -1,25 +1,32 @@
-/** In-play HUD: center reticle, "E to inspect" prompt with the item's tag, tag counter, and a toast line. */
+import { TOOLS } from '../inspection/tools';
+import { TOOL_IDS, type ToolId } from '../inspection/tools/types';
+
+/** In-play HUD: reticle, "E to inspect" prompt with the item's tag, tool belt, tag counter, and a toast line. */
 export class Hud {
   private readonly el: HTMLDivElement;
   private readonly reticle: HTMLDivElement;
   private readonly prompt: HTMLDivElement;
   private readonly toastEl: HTMLDivElement;
   private readonly progress: HTMLDivElement;
+  private readonly slots = new Map<ToolId, HTMLDivElement>();
   private toastTimer: number | undefined;
   private promptText = '';
 
   constructor(parent: HTMLElement) {
     this.el = document.createElement('div');
     this.el.className = 'hud';
-    this.reticle = document.createElement('div');
-    this.reticle.className = 'reticle';
-    this.prompt = document.createElement('div');
-    this.prompt.className = 'prompt';
-    this.toastEl = document.createElement('div');
-    this.toastEl.className = 'toast';
-    this.progress = document.createElement('div');
-    this.progress.className = 'progress';
-    this.el.append(this.reticle, this.prompt, this.toastEl, this.progress);
+    this.reticle = div('reticle');
+    this.prompt = div('prompt');
+    this.toastEl = div('toast');
+    this.progress = div('progress');
+    const toolbar = div('toolbar');
+    for (const id of TOOL_IDS) {
+      const slot = div('tool-slot');
+      slot.append(kbd(TOOLS[id].key), TOOLS[id].name);
+      this.slots.set(id, slot);
+      toolbar.append(slot);
+    }
+    this.el.append(this.reticle, this.prompt, this.toastEl, this.progress, toolbar);
     this.el.hidden = true;
     parent.appendChild(this.el);
   }
@@ -28,23 +35,34 @@ export class Hud {
     this.el.hidden = !on;
   }
 
-  /** Shows the prompt for the hovered item (with its tag, if any), or clears it when `name` is null. */
-  setTarget(name: string | null, tag: string | null = null): void {
+  /** Highlights the equipped tool's slot (none when holstered). */
+  setTool(tool: ToolId | null): void {
+    for (const [id, slot] of this.slots) slot.classList.toggle('selected', id === tool);
+  }
+
+  /**
+   * Shows the prompt for the hovered item (with its tag, and a click hint for the equipped tool), or clears it
+   * when `name` is null.
+   */
+  setTarget(name: string | null, tag: string | null = null, toolName: string | null = null): void {
     this.reticle.classList.toggle('active', name !== null);
-    const text = name === null ? '' : `${name}\u0000${tag ?? ''}`;
+    const text = name === null ? '' : `${name}\u0000${tag ?? ''}\u0000${toolName ?? ''}`;
     if (text === this.promptText) return;
     this.promptText = text;
     this.prompt.replaceChildren();
-    if (name !== null) {
-      const key = document.createElement('kbd');
-      key.textContent = 'E';
-      this.prompt.append(key, ` Inspect ${name}`);
-      if (tag !== null) {
-        const badge = document.createElement('span');
-        badge.className = 'prompt-tag';
-        badge.textContent = tag;
-        this.prompt.append(badge);
-      }
+    if (name === null) return;
+    this.prompt.append(kbd('E'), ` Inspect ${name}`);
+    if (toolName !== null) {
+      const hint = document.createElement('span');
+      hint.className = 'prompt-tool';
+      hint.append(kbd('Click'), ` ${toolName}`);
+      this.prompt.append(hint);
+    }
+    if (tag !== null) {
+      const badge = document.createElement('span');
+      badge.className = 'prompt-tag';
+      badge.textContent = tag;
+      this.prompt.append(badge);
     }
   }
 
@@ -54,9 +72,38 @@ export class Hud {
   }
 
   toast(message: string, ms = 2200): void {
-    this.toastEl.textContent = message;
+    this.showToast([document.createTextNode(message)], ms);
+  }
+
+  /** A tool reading: a title line and one line per finding. Stays up longer, since there's more to read. */
+  toastReading(title: string, lines: readonly string[]): void {
+    const nodes = [span('toast-title', title), ...lines.map((l) => span('toast-line', l))];
+    this.showToast(nodes, 2500 + lines.length * 1200);
+  }
+
+  private showToast(nodes: Node[], ms: number): void {
+    this.toastEl.replaceChildren(...nodes);
     this.toastEl.classList.add('show');
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), ms);
   }
+}
+
+function div(className: string): HTMLDivElement {
+  const d = document.createElement('div');
+  d.className = className;
+  return d;
+}
+
+function span(className: string, text: string): HTMLSpanElement {
+  const s = document.createElement('span');
+  s.className = className;
+  s.textContent = text;
+  return s;
+}
+
+function kbd(text: string): HTMLElement {
+  const k = document.createElement('kbd');
+  k.textContent = text;
+  return k;
 }

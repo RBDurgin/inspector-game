@@ -1,0 +1,52 @@
+import type { DishwasherDrain, Trap, Vent } from '../props';
+import { TOOL_NAMES, notApplicable, reading, type Tool } from './types';
+
+const TRAP: Record<Trap, string> = {
+  p: 'Trap: P-trap with a horizontal arm into the wall',
+  s: 'Trap: drops into an S-shaped bend and straight down through the floor',
+};
+const VENT: Record<Vent, string> = {
+  ok: 'Vent: the trap arm ties into a vented wall stub',
+  none: 'Vent: no vent connection anywhere on this drain',
+  'aav-inaccessible': 'Vent: an air admittance valve, sealed behind a glued-on cabinet back',
+};
+const DISHWASHER: Record<Exclude<DishwasherDrain, 'none'>, string> = {
+  'high-loop': 'Dishwasher drain: loops up to the underside of the counter before the disposal',
+  'air-gap': 'Dishwasher drain: routed through an air gap on the counter',
+  'no-loop': 'Dishwasher drain: runs along the cabinet floor straight into the disposal',
+};
+
+/** Lights dark spaces (under sinks, inside the panel) so hidden defects can be seen. Also a real light in the scene. */
+export const flashlight: Tool = {
+  id: 'flashlight',
+  name: TOOL_NAMES.flashlight,
+  key: '4',
+  use({ state }) {
+    switch (state.kind) {
+      case 'sink': {
+        const p = state.props;
+        const lines = [TRAP[p.trap], VENT[p.vent]];
+        if (p.dishwasher !== 'none') lines.push(DISHWASHER[p.dishwasher]);
+        return reading('flashlight', ...lines);
+      }
+      case 'panel': {
+        const p = state.props;
+        return reading(
+          'flashlight',
+          p.doubleTap
+            ? 'Breaker 7: two conductors under one terminal screw'
+            : 'Every breaker terminal holds a single conductor',
+          p.undersizedWire
+            ? 'Breaker 12 (20 A): white NM cable, 14 AWG'
+            : 'Cable jackets match their breakers (white 14 AWG on 15 A, yellow 12 AWG on 20 A)',
+        );
+      }
+      case 'water-heater':
+        return reading('flashlight', 'Burner compartment: clean, steady blue flame');
+      case 'toilet':
+        return reading('flashlight', 'Behind the bowl: dust and one mystery sock');
+      default:
+        return notApplicable("You'd have to pull the plate to see in there. Look at the plate itself.");
+    }
+  },
+};

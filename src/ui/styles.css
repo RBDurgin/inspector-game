@@ -79,7 +79,9 @@ canvas { display: block; }
   margin: 0 0 0.25rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #7a746a;
 }
 .clipboard-readings { margin-bottom: 0.6rem; font-size: 0.9rem; }
-.clipboard-readings ul { margin: 0; padding-left: 1.1rem; }
+.clipboard-readings dl { margin: 0 0 0.3rem; }
+.clipboard-readings dt { margin-top: 0.25rem; font-weight: 600; font-size: 0.82rem; color: #5a4a2e; }
+.clipboard-readings dd { margin: 0 0 0 1rem; font-family: ui-monospace, monospace; font-size: 0.82rem; }
 .clipboard .muted { margin: 0; color: #8a857c; font-style: italic; }
 .clipboard-options { list-style: none; margin: 0; padding: 0; border-top: 1px solid #ddd5c4; }
 .option {
@@ -102,3 +104,18 @@ canvas { display: block; }
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem;
   margin-top: 0.6rem; font-size: 0.78rem; color: #7a746a;
 }
+
+/* Tool belt */
+.toolbar {
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+  display: flex; gap: 6px;
+}
+.tool-slot {
+  display: flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.6rem; border-radius: 6px;
+  background: rgba(16, 20, 24, 0.6); border: 2px solid transparent; font-size: 0.85rem; color: #c8c4bc;
+}
+.tool-slot.selected { border-color: #f2c14e; color: #f4f1ea; background: rgba(16, 20, 24, 0.85); }
+.prompt-tool { margin-left: 0.8em; color: #c8c4bc; }
+.toast { max-width: min(640px, calc(100vw - 32px)); text-align: center; }
+.toast-line { display: block; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+.toast-title { display: block; font-weight: 600; color: #f2c14e; margin-bottom: 0.15rem; }
