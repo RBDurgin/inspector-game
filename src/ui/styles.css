@@ -1,0 +1,18 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: system-ui, sans-serif; }
+canvas { display: block; }
+
+.overlay {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem;
+  background: rgba(16, 20, 24, 0.72);
+  color: #f4f1ea; text-align: center; cursor: pointer; user-select: none;
+}
+.overlay[hidden] { display: none; }
+.overlay h1 { margin: 0; font-size: clamp(2rem, 6vw, 3.5rem); letter-spacing: 0.04em; }
+.overlay-sub { margin: 0; font-size: 1.15rem; color: #f2c14e; }
+.overlay-controls { margin-top: 1.5rem; color: #b8b4ac; font-size: 0.95rem; line-height: 2; }
+.overlay kbd {
+  display: inline-block; min-width: 1.4em; padding: 0 0.35em; margin: 0 0.1em;
+  border: 1px solid #6a6660; border-bottom-width: 2px; border-radius: 4px;
+  font: inherit; font-size: 0.85em; background: #2a2e33;
+}

@@ -110,8 +110,17 @@ high loop or air gap · hot and cold supplies reversed.
    Done with vite 8, typescript 7, three 0.187, vitest 5. `tsconfig` is strict and also sets `noUncheckedIndexedAccess`
    and `exactOptionalPropertyTypes`. `npm run build` runs `tsc --noEmit` before `vite build`. `src/main.ts` is a placeholder
    spinning-cube scene that M1 replaces with `core/Game.ts`.
-2. **M1 Walkable room**: renderer, lighting, `LevelBuilder` making walls and floors from data, pointer-lock FPS
+2. **M1 Walkable room** ✅: renderer, lighting, `LevelBuilder` making walls and floors from data, pointer-lock FPS
    controller with collision.
+   Done. Walls are axis-aligned segments with door/window `openings`. The pure `world/walls.ts` splits each wall
+   into AABBs that serve as both meshes and colliders. The pure `world/collision.ts` treats the player as a vertical
+   cylinder (r 0.3 m, height 1.8 m standing / 1.15 m crouched). It uses circle-vs-AABB push-out with substeps
+   (no tunneling) and rejects a step that can't be resolved, so gaps narrower than the body block. Floors are flat
+   at y=0 with no gravity yet. The pure `player/movement.ts` covers WASD, Shift sprint, and C (hold) to crouch;
+   the player stands back up only when there is headroom. `data/levels/elm-street.ts` is a blockout (kitchen,
+   bath, utility, hall) that M6 fills in. `?debug=1` draws the collider boxes. The game states are only
+   `title | inspecting` so far, and losing pointer lock shows a pause overlay. Tests flood-fill the level to prove
+   every room is reachable and the player can't leave the house.
 3. **M2 Interaction**: center reticle, raycast hover highlight, "E to inspect" prompt on inspectables.
 4. **M3 Codebook + Clipboard**: violation catalog, clipboard panel, tagging state.
 5. **M4 Tools**: tool interface and the four tools, tool HUD, readings shown on the clipboard.
