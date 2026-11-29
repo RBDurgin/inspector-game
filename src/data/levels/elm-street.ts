@@ -14,9 +14,8 @@ import type { LevelDef } from '../../world/levelTypes';
 // Inspectables: `pos` is the back-center of each fixture at its base, sitting on a wall's inner face
 // (walls are 0.15 m thick, so faces are 0.075 m off the wall line). M6 fills in the full set (~25).
 //
-// Props marked "M4 demo defect" are fixed defects so every tool has something to find. M5 moves them into
-// seeded `candidateDefects` and leaves the base props compliant. Note the kitchen's west wall receptacle is
-// more than 6 ft from both corners, so it breaks the spacing rule by layout alone; M6 re-lays the kitchen.
+// Base props are code-compliant (tests check this); each run's seed activates some `candidateDefects`. The kitchen's
+// west wall has two receptacles so it meets the 6 ft spacing rule.
 
 const DOOR = { width: 0.9, height: 2.05 } as const;
 const FACE = 0.075; // half the wall thickness
@@ -71,7 +70,14 @@ export const elmStreet: LevelDef = {
       name: 'Kitchen sink',
       fixture: 'sink',
       transform: { pos: { x: 2.5, y: 0, z: FACE } },
-      props: { dishwasher: 'high-loop', drainSlopeInPerFt: -0.125 }, // M4 demo defect: reversed slope
+      props: { dishwasher: 'high-loop' },
+      candidateDefects: [
+        { violation: 'P-DRAIN-SLOPE', apply: { drainSlopeInPerFt: -0.125 } },
+        { violation: 'P-DRAIN-SLOPE', apply: { drainSlopeInPerFt: 0.0625 } },
+        { violation: 'P-DW-AIRGAP', apply: { dishwasher: 'no-loop' } },
+        { violation: 'P-S-TRAP', apply: { trap: 's' } },
+        { violation: 'P-SUPPLY-REVERSED', apply: { supplies: 'reversed' } },
+      ],
     },
     {
       id: 'kitchen-counter-outlet',
@@ -79,29 +85,62 @@ export const elmStreet: LevelDef = {
       fixture: 'outlet',
       transform: { pos: { x: 1.5, y: 1.05, z: FACE } },
       props: { gfci: true },
+      candidateDefects: [
+        { violation: 'E-GFCI', apply: { gfci: false } },
+        { violation: 'E-OPEN-GROUND', apply: { wiring: 'open-ground' } },
+      ],
     },
     {
-      id: 'kitchen-wall-outlet',
-      name: 'Wall receptacle',
+      id: 'kitchen-wall-outlet-north',
+      name: 'Wall receptacle (north)',
       fixture: 'outlet',
-      transform: { pos: { x: FACE, y: 0.3, z: 3 }, rotY: 90 },
+      transform: { pos: { x: FACE, y: 0.3, z: 1.2 }, rotY: 90 },
+      candidateDefects: [
+        { violation: 'E-POLARITY', apply: { wiring: 'reversed' } },
+        { violation: 'E-COVER-PLATE', apply: { coverPlate: false } },
+      ],
+    },
+    {
+      id: 'kitchen-wall-outlet-south',
+      name: 'Wall receptacle (south)',
+      fixture: 'outlet',
+      transform: { pos: { x: FACE, y: 0.3, z: 3.6 }, rotY: 90 },
+      candidateDefects: [
+        { violation: 'E-OPEN-GROUND', apply: { wiring: 'open-ground' } },
+        { violation: 'E-POLARITY', apply: { wiring: 'reversed' } },
+      ],
     },
     {
       id: 'kitchen-switch',
       name: 'Kitchen light switch',
       fixture: 'switch',
       transform: { pos: { x: 1.8, y: 1.2, z: 5 - FACE }, rotY: 180 },
-      props: { coverPlate: false }, // M4 demo defect
+      candidateDefects: [{ violation: 'E-COVER-PLATE', apply: { coverPlate: false } }],
     },
     // Bathroom
-    { id: 'bath-vanity', name: 'Bathroom vanity', fixture: 'sink', transform: { pos: { x: 5.6, y: 0, z: FACE } } },
+    {
+      id: 'bath-vanity',
+      name: 'Bathroom vanity',
+      fixture: 'sink',
+      transform: { pos: { x: 5.6, y: 0, z: FACE } },
+      candidateDefects: [
+        { violation: 'P-NO-VENT', apply: { vent: 'aav-inaccessible' } },
+        { violation: 'P-NO-VENT', apply: { vent: 'none' } },
+        { violation: 'P-S-TRAP', apply: { trap: 's' } },
+        { violation: 'P-CLEANOUT', apply: { cleanout: false } },
+      ],
+    },
     { id: 'bath-toilet', name: 'Toilet', fixture: 'toilet', transform: { pos: { x: 6.9, y: 0, z: FACE } } },
     {
       id: 'bath-outlet',
       name: 'Bathroom receptacle',
       fixture: 'outlet',
       transform: { pos: { x: 5 + FACE, y: 1.05, z: 0.9 }, rotY: 90 },
-      props: { gfci: true, wiring: 'reversed' }, // M4 demo defect: reversed polarity
+      props: { gfci: true },
+      candidateDefects: [
+        { violation: 'E-POLARITY', apply: { wiring: 'reversed' } },
+        { violation: 'E-GFCI', apply: { gfci: false } },
+      ],
     },
     // Utility
     {
@@ -109,14 +148,21 @@ export const elmStreet: LevelDef = {
       name: 'Main panel',
       fixture: 'panel',
       transform: { pos: { x: 10 - FACE, y: 1.2, z: 2 }, rotY: -90 },
-      props: { doubleTap: true }, // M4 demo defect
+      candidateDefects: [
+        { violation: 'E-DOUBLE-TAP', apply: { doubleTap: true } },
+        { violation: 'E-PANEL-LABEL', apply: { labeled: false } },
+        { violation: 'E-WIRE-GAUGE', apply: { undersizedWire: true } },
+      ],
     },
     {
       id: 'utility-water-heater',
       name: 'Water heater',
       fixture: 'water-heater',
       transform: { pos: { x: 8.2, y: 0, z: FACE } },
-      props: { tprEndHeightIn: 18 }, // M4 demo defect: ends too high
+      candidateDefects: [
+        { violation: 'P-TPR-DISCHARGE', apply: { tprEndHeightIn: 18 } },
+        { violation: 'P-TPR-DISCHARGE', apply: { tprEndThreaded: true } },
+      ],
     },
   ],
 };

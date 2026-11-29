@@ -53,6 +53,14 @@ export interface InspectableDef {
   name: string;
   fixture: FixtureKind;
   transform: { pos: Vec3; rotY?: number };
-  /** Fixture state that defects override and tools read (M4/M5). */
+  /** Fixture state that defects override and tools read. Base props should be code-compliant. */
   props?: Record<string, number | string | boolean>;
+  /** Defects the seed may activate on this item (at most one per item per run). */
+  candidateDefects?: CandidateDefect[];
+}
+
+/** A possible defect: the codebook violation it causes and the prop overrides that cause it. */
+export interface CandidateDefect {
+  violation: string;
+  apply: Record<string, number | string | boolean>;
 }

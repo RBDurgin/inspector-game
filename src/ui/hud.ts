@@ -66,9 +66,16 @@ export class Hud {
     }
   }
 
-  /** "Tagged n / total" counter in the corner. */
+  /** "Tagged n / total" counter in the corner, with the submit hint. */
   setProgress(tagged: number, total: number): void {
-    this.progress.textContent = `Clipboard: ${tagged} / ${total} tagged`;
+    this.progress.replaceChildren(`Clipboard: ${tagged} / ${total} tagged · `, kbd('R'), ' submit');
+  }
+
+  /** `?debug=1`: the seeded truth in the corner. */
+  setDebugTruth(lines: readonly string[]): void {
+    const box = div('debug-truth');
+    box.append(span('toast-title', 'Truth (debug)'), ...lines.map((l) => span('toast-line', l)));
+    this.el.append(box);
   }
 
   toast(message: string, ms = 2200): void {

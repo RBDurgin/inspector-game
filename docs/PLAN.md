@@ -167,7 +167,25 @@ high loop or air gap · hot and cold supplies reversed.
    uphill kitchen trap arm, kitchen switch without a plate, double-tapped panel, TPR ending 18" up); M5 must move
    them into seeded `candidateDefects`. Receptacle spacing is decided by layout, not props: the kitchen's west
    wall receptacle is already more than 6 ft from both corners, so M5/M6 must treat it as a defect or re-lay it.
-6. **M5 Seeding + Report**: seeded defect activation, submit-report flow, scoring, report screen.
+6. **M5 Seeding + Report** ✅: seeded defect activation, submit-report flow, scoring, report screen.
+   Done. `InspectableDef.candidateDefects` lists `{ violation, apply }` pairs. Elm Street's base props are now
+   compliant, and the M4 demo defects are candidates. The kitchen west wall has two receptacles, so it meets the spacing
+   rule. The pure `scoring/seed.ts` (mulberry32) rolls the run from `?seed=` (random if absent) and `?difficulty=`
+   (`easy` 1–2, `normal` 2–4, `hard` 4–6 defects, plus a 5–10% chance of a clean house so PASS can be right; M7
+   tunes these). Each item gets at most one defect, and the same seed always gives the same run. The truth is
+   **derived, not stored**: the pure `inspection/truth.ts` `violationsOf(level, def, state)` applies each rule to the
+   resolved props and layout, using the same layout math as the tape measure. Scoring therefore always matches what
+   the tools show, and a candidate that doesn't produce its violation fails a test. Rule choices: GFCI is required
+   within 6 ft of a sink in the same room. Spacing (6 ft to a corner, 12 ft between receptacles) covers only wall
+   receptacles below 30"; counter-height ones are exempt, since v1 has no countertop rule. `E-JBOX-COVER` has no fixture
+   yet (M6). The pure `scoring/scoring.ts` follows the point table above, with +100 for a correct verdict and −300 for
+   a wrong one. `max` is 100 per defective item plus 100 for the verdict, and the grade comes from total/max (A ≥ 90%,
+   B ≥ 80%, C ≥ 70%, D ≥ 60%). An item with several violations accepts any of them as a correct citation. An untagged
+   defective item counts as missed, and an untagged compliant item scores 0. In play, **R** opens the submit dialog
+   (P = PASS, F = FAIL, Esc = back; it warns about untagged items). Submitting locks the clipboard and shows the
+   report: a grade, points, a verdict line, and each item's tag, truth, outcome, points, and quip. It also offers
+   "Same house again" and "Next inspection", which reload with the same or a new seed. `?debug=1` shows the
+   seeded truth in a red corner box, and `window.game.submitReport('fail')` scores the report from the console.
 7. **M6 Elm Street level**: kitchen + bathroom + utility room (panel, water heater) with about 25 inspectables
    and a briefing screen.
 8. **M7 Polish**: title screen, sound effects, tuned difficulty presets, seed shown/entered on the title screen.

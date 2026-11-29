@@ -6,7 +6,7 @@ import { boxMesh } from './fixtures/structure';
 import { createFixture } from './fixtures';
 import { fixtureColliders, fixtureHitbox } from './fixtures/specs';
 import { Inspectable } from '../inspection/Inspectable';
-import { resolveFixture } from '../inspection/props';
+import { resolveFixture, type PropOverrides } from '../inspection/props';
 
 export interface BuiltLevel {
   root: THREE.Group;
@@ -19,8 +19,14 @@ export interface BuiltLevel {
 
 const SLAB = 0.05;
 
+export interface BuildOptions {
+  debug?: boolean;
+  /** Per-item prop overrides from the seeded defects. */
+  overrides?: ReadonlyMap<string, PropOverrides>;
+}
+
 /** Turns level data into meshes, lights, and colliders. */
-export function buildLevel(level: LevelDef, opts: { debug?: boolean } = {}): BuiltLevel {
+export function buildLevel(level: LevelDef, opts: BuildOptions = {}): BuiltLevel {
   const root = new THREE.Group();
   root.name = level.id;
   const colliders: Box[] = [];
@@ -76,7 +82,7 @@ export function buildLevel(level: LevelDef, opts: { debug?: boolean } = {}): Bui
 
   const inspectables: Inspectable[] = [];
   for (const def of level.inspectables) {
-    const state = resolveFixture(def);
+    const state = resolveFixture(def, opts.overrides?.get(def.id));
     const obj = createFixture(state);
     obj.name = `inspectable:${def.id}`;
     obj.position.set(def.transform.pos.x, def.transform.pos.y, def.transform.pos.z);

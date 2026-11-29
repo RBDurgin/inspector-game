@@ -179,12 +179,13 @@ describe('codebook coverage', () => {
     expect(TOOL_IDS.map((t) => TOOLS[t].key)).toEqual(['1', '2', '3', '4']);
   });
 
-  it('the Elm Street demo defects show up on the right tools', () => {
+  it('Elm Street candidate defects show up on the right tools', () => {
     const e = (id: string) => item(id, elmStreet);
-    expect(lines('tester', e('bath-outlet'), {}, elmStreet)[0]).toMatch(/REVERSE/);
-    expect(lines('level', e('kitchen-sink'), {}, elmStreet)[0]).toMatch(/rises/);
-    expect(lines('flashlight', e('utility-panel'), {}, elmStreet)[0]).toMatch(/two conductors/);
-    expect(lines('tape', e('utility-water-heater'), {}, elmStreet)[0]).toMatch(/1 ft 6 in/);
+    const defect = (id: string, i = 0) => e(id).candidateDefects![i]!.apply;
+    expect(lines('tester', e('bath-outlet'), defect('bath-outlet'), elmStreet)[0]).toMatch(/REVERSE/);
+    expect(lines('level', e('kitchen-sink'), defect('kitchen-sink'), elmStreet)[0]).toMatch(/rises/);
+    expect(lines('flashlight', e('utility-panel'), defect('utility-panel'), elmStreet)[0]).toMatch(/two conductors/);
+    expect(lines('tape', e('utility-water-heater'), defect('utility-water-heater'), elmStreet)[0]).toMatch(/1 ft 6 in/);
     expect(lines('tape', e('kitchen-counter-outlet'), {}, elmStreet)[1]).toMatch(/Nearest sink/);
   });
 });

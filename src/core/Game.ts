@@ -16,15 +16,24 @@ import { ReadingLog } from '../inspection/readingLog';
 import { observe } from '../inspection/observe';
 import { TOOLS, useTool } from '../inspection/tools';
 import { TOOL_IDS, type ToolId } from '../inspection/tools/types';
+import { violationsOf } from '../inspection/truth';
+import { defectOverrides, rollDefects, type ActiveDefect, type Difficulty } from '../scoring/seed';
+import { scoreReport, type ItemTruth, type ReportScore, type Verdict } from '../scoring/scoring';
+import { SubmitDialog } from '../ui/submitDialog';
+import { ReportScreen } from '../ui/reportScreen';
 
 /**
- * Title → Briefing → Inspecting → Report (Briefing and Report arrive in later milestones). While inspecting,
- * the clipboard panel and the pause screen both release the pointer.
+ * Title → (Briefing, M6) → Inspecting → Report. While inspecting, the clipboard panel, the submit dialog, and the
+ * pause screen all release the pointer.
  */
-export type GameState = 'title' | 'inspecting' | 'clipboard' | 'paused';
+export type GameState = 'title' | 'inspecting' | 'clipboard' | 'submit' | 'paused' | 'report';
 
 export interface GameOptions {
   debug?: boolean;
+  seed: number;
+  difficulty: Difficulty;
+  /** Starts a run with the given seed (the report's replay / next buttons). */
+  onRestart: (seed: number | null) => void;
 }
 
 const MAX_DT = 0.1;
@@ -42,6 +51,14 @@ export class Game {
   private readonly clipboardPanel: ClipboardPanel;
   private readonly readings = new ReadingLog();
   private readonly flashlight: THREE.SpotLight;
+  private readonly submitDialog: SubmitDialog;
+  private readonly reportScreen: ReportScreen;
+  private readonly inspectables: Inspectable[];
+  /** The defects seeded this run. */
+  readonly defects: ActiveDefect[];
+  /** What each item really has wrong with it, in level order. */
+  readonly truth: ItemTruth[];
+  private result: ReportScore | null = null;
   private readonly timer = new THREE.Timer();
   private state: GameState = 'title';
   private tool: ToolId | null = null;
@@ -49,7 +66,7 @@ export class Game {
   constructor(
     container: HTMLElement,
     private readonly level: LevelDef,
-    opts: GameOptions = {},
+    private readonly opts: GameOptions,
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -73,7 +90,10 @@ export class Game {
     this.flashlight.visible = false;
     this.camera.add(this.flashlight, this.flashlight.target);
 
-    const built = buildLevel(level, opts.debug ? { debug: true } : {});
+    this.defects = rollDefects(level, opts.seed, opts.difficulty);
+    const built = buildLevel(level, { debug: opts.debug ?? false, overrides: defectOverrides(this.defects) });
+    this.inspectables = built.inspectables;
+    this.truth = built.inspectables.map((i) => ({ id: i.id, violations: violationsOf(level, i.def, i.state) }));
     this.scene.add(built.root);
 
     this.player = new FirstPersonController(this.camera, document.body, this.input, built.colliders, level.spawn);
@@ -81,10 +101,13 @@ export class Game {
     this.hud = new Hud(container);
     this.clipboard = new Clipboard(built.inspectables.map((i) => ({ id: i.id, trade: FIXTURE_TRADE[i.def.fixture] })));
     this.clipboardPanel = new ClipboardPanel(container);
+    this.submitDialog = new SubmitDialog(container);
+    this.reportScreen = new ReportScreen(container);
     this.updateProgress();
+    if (opts.debug) this.hud.setDebugTruth(this.debugTruthLines());
 
     this.overlay = new Overlay(container);
-    this.overlay.show(GAME_TITLE, `${level.name} · click to start inspecting`);
+    this.overlay.show(GAME_TITLE, `${level.name} · seed ${opts.seed} · ${opts.difficulty} · click to start inspecting`);
     this.overlay.el.addEventListener('click', () => this.player.controls.lock());
     this.player.controls.addEventListener('lock', () => {
       // Drop the click that (re)locked the pointer so it doesn't fire the equipped tool.
@@ -95,8 +118,8 @@ export class Game {
     });
     this.player.controls.addEventListener('unlock', () => {
       this.input.clear();
-      // Opening the clipboard releases the pointer on purpose; keep the item highlighted and don't pause.
-      if (this.state === 'clipboard') return;
+      // The clipboard, submit dialog, and report release the pointer on purpose; don't pause.
+      if (this.state === 'clipboard' || this.state === 'submit' || this.state === 'report') return;
       this.pause();
     });
     document.addEventListener('pointerlockerror', () => {
@@ -110,7 +133,12 @@ export class Game {
     return this.state;
   }
 
-  /** The inspector's tags (exposed for debugging; M5 scores them). */
+  /** The scored report, once submitted. */
+  get report(): ReportScore | null {
+    return this.result;
+  }
+
+  /** The inspector's tags (exposed for debugging). */
   get tags(): Clipboard {
     return this.clipboard;
   }
@@ -142,8 +170,10 @@ export class Game {
     // Always consume presses so one aimed at nothing doesn't fire later on the next hover.
     const use = this.input.consumePress('Mouse0');
     const inspect = this.input.consumePress('KeyE');
+    const submit = this.input.consumePress('KeyR');
     if (use && this.tool) this.useToolOn(this.tool, target);
     if (inspect && target) this.openClipboard(target);
+    else if (submit) this.openSubmit();
   }
 
   /** Number keys equip a tool; pressing the equipped tool's key again puts it away. */
@@ -201,6 +231,55 @@ export class Game {
 
   private closeClipboard(): void {
     this.updateProgress();
+    this.resumeInspecting();
+  }
+
+  private openSubmit(): void {
+    this.state = 'submit';
+    this.hud.setTarget(null);
+    this.player.controls.unlock();
+    const s = this.clipboard.summary();
+    this.submitDialog.open({
+      tagged: s.tagged,
+      total: s.total,
+      cited: s.cited,
+      onVerdict: (v) => this.submitReport(v),
+      onCancel: () => this.resumeInspecting(),
+    });
+  }
+
+  /** Locks the clipboard, scores it against the truth, and shows the report. Public for debug scripts. */
+  submitReport(verdict: Verdict): ReportScore {
+    if (this.result) return this.result;
+    this.clipboard.lock();
+    this.result = scoreReport(this.truth, new Map(this.clipboard.entries()), verdict);
+    this.state = 'report';
+    this.setTool(null);
+    this.interaction.clear();
+    this.hud.setTarget(null);
+    this.hud.setVisible(false);
+    this.overlay.hide();
+    if (this.player.controls.isLocked) this.player.controls.unlock();
+    this.reportScreen.show({
+      score: this.result,
+      names: new Map(this.inspectables.map((i) => [i.id, i.def.name])),
+      seed: this.opts.seed,
+      difficulty: this.opts.difficulty,
+      onReplay: () => this.opts.onRestart(this.opts.seed),
+      onNew: () => this.opts.onRestart(null),
+    });
+    return this.result;
+  }
+
+  private debugTruthLines(): string[] {
+    const names = new Map(this.inspectables.map((i) => [i.id, i.def.name]));
+    const lines = this.truth
+      .filter((t) => t.violations.length > 0)
+      .map((t) => `${names.get(t.id) ?? t.id}: ${t.violations.join(', ')}`);
+    return lines.length ? lines : ['(clean house)'];
+  }
+
+  private resumeInspecting(): void {
     this.input.clear();
     this.state = 'inspecting';
     // Re-locking needs a user gesture; a click or key press that closed the panel counts (Escape doesn't).

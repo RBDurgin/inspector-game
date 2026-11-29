@@ -1,0 +1,115 @@
+// The report screen after submitting: grade, verdict, and every item with the player's tag, the truth, and the quip.
+import { getViolation } from '../data/codebook';
+import { tagLabel } from '../inspection/clipboardView';
+import type { Difficulty } from '../scoring/seed';
+import type { ItemResult, Outcome, ReportScore } from '../scoring/scoring';
+
+export interface ReportRequest {
+  score: ReportScore;
+  names: ReadonlyMap<string, string>;
+  seed: number;
+  difficulty: Difficulty;
+  onReplay: () => void;
+  onNew: () => void;
+}
+
+const OUTCOME_LABELS: Record<Outcome, string> = {
+  correct: 'Correct citation',
+  'wrong-cite': 'Right item, wrong code',
+  missed: 'Missed defect',
+  'false-flag': 'False flag',
+  cleared: 'Correctly cleared',
+  unchecked: 'Not inspected',
+};
+
+const FALSE_FLAG_QUIP = 'The contractor is framing this one. Literally.';
+
+function quipFor(r: ItemResult): string | null {
+  if (r.outcome === 'false-flag') return FALSE_FLAG_QUIP;
+  if (r.violations.length === 0) return null;
+  const cited = r.tag?.kind === 'violation' ? r.tag.violationId : undefined;
+  const id = cited && r.violations.includes(cited) ? cited : r.violations[0]!;
+  return getViolation(id)?.quip ?? null;
+}
+
+function verdictLine(s: ReportScore): string {
+  const defects = s.items.filter((i) => i.violations.length > 0).length;
+  if (s.verdict === s.correctVerdict) {
+    return s.verdict === 'fail'
+      ? `You failed the house. Correct: it had ${defects} defect${defects === 1 ? '' : 's'}.`
+      : 'You passed the house. Correct: it was clean. Rare, but it happens.';
+  }
+  return s.verdict === 'pass'
+    ? `You passed a house with ${defects} defect${defects === 1 ? '' : 's'}. The homeowner will remember your name.`
+    : 'You failed a code-compliant house. The contractor is calling their lawyer.';
+}
+
+const signed = (n: number): string => (n > 0 ? `+${n}` : String(n));
+
+export class ReportScreen {
+  private readonly el: HTMLDivElement;
+
+  constructor(parent: HTMLElement) {
+    this.el = document.createElement('div');
+    this.el.className = 'report-backdrop';
+    this.el.hidden = true;
+    parent.appendChild(this.el);
+  }
+
+  show(req: ReportRequest): void {
+    const { score: s } = req;
+    const sheet = el('div', 'clipboard report');
+    const head = el('header', 'report-head');
+    const title = el('div', '');
+    title.append(
+      el('h2', '', 'Inspection report'),
+      el('p', 'clipboard-status', `Seed ${req.seed} · ${req.difficulty}`),
+    );
+    head.append(title, el('div', `report-grade grade-${s.grade}`, s.grade));
+
+    const summary = el('p', 'report-summary');
+    summary.append(
+      el('strong', '', `${s.total} / ${s.max} points`),
+      el('span', `report-verdict ${s.verdict === s.correctVerdict ? 'good' : 'bad'}`, ` ${verdictLine(s)} (${signed(s.verdictPoints)})`),
+    );
+
+    const list = el('ol', 'report-items');
+    for (const r of s.items) {
+      const li = el('li', `report-item outcome-${r.outcome}`);
+      const top = el('div', 'report-item-top');
+      top.append(
+        el('span', 'option-title', req.names.get(r.id) ?? r.id),
+        el('span', 'report-points', r.points === 0 ? '0' : signed(r.points)),
+      );
+      li.append(top, el('div', 'report-outcome', OUTCOME_LABELS[r.outcome]));
+      const truth = r.violations.length
+        ? r.violations.map((v) => {
+            const viol = getViolation(v);
+            return viol ? `${viol.section} ${viol.title}` : v;
+          }).join('; ')
+        : 'Compliant';
+      li.append(el('div', 'option-desc', `You: ${tagLabel(r.tag)} · Truth: ${truth}`));
+      const quip = quipFor(r);
+      if (quip) li.append(el('div', 'report-quip', `“${quip}”`));
+      list.append(li);
+    }
+
+    const buttons = el('div', 'submit-buttons');
+    const replay = el('button', 'verdict', 'Same house again');
+    replay.addEventListener('click', req.onReplay);
+    const next = el('button', 'verdict verdict-pass', 'Next inspection');
+    next.addEventListener('click', req.onNew);
+    buttons.append(replay, next);
+
+    sheet.append(head, summary, list, buttons);
+    this.el.replaceChildren(sheet);
+    this.el.hidden = false;
+  }
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
