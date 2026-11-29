@@ -16,3 +16,32 @@ canvas { display: block; }
   border: 1px solid #6a6660; border-bottom-width: 2px; border-radius: 4px;
   font: inherit; font-size: 0.85em; background: #2a2e33;
 }
+
+.hud { position: fixed; inset: 0; pointer-events: none; color: #f4f1ea; }
+.hud[hidden] { display: none; }
+.reticle {
+  position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px;
+  border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  transition: width 0.1s, height 0.1s, margin 0.1s, background 0.1s;
+}
+.reticle.active {
+  width: 18px; height: 18px; margin: -9px 0 0 -9px;
+  background: transparent; border: 2px solid #f2c14e; box-sizing: border-box;
+}
+.prompt {
+  position: absolute; left: 50%; top: calc(50% + 28px); transform: translateX(-50%);
+  padding: 0.3rem 0.7rem; border-radius: 6px; background: rgba(16, 20, 24, 0.7);
+  font-size: 1rem; white-space: nowrap;
+}
+.prompt:empty { display: none; }
+.toast {
+  position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%);
+  padding: 0.5rem 1rem; border-radius: 6px; background: rgba(16, 20, 24, 0.8);
+  opacity: 0; transition: opacity 0.25s;
+}
+.toast.show { opacity: 1; }
+.hud kbd {
+  display: inline-block; min-width: 1.4em; padding: 0 0.35em; margin-right: 0.2em; text-align: center;
+  border: 1px solid #6a6660; border-bottom-width: 2px; border-radius: 4px;
+  font: inherit; font-size: 0.85em; background: #2a2e33;
+}

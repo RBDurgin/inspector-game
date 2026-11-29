@@ -11,9 +11,11 @@ import type { LevelDef } from '../../world/levelTypes';
 //   z=7 +-----------------------------------+
 //      x=0             x=5      x=7.5      x=10
 //
-// Fixtures and inspectables arrive in M2+ and the full level in M6.
+// Inspectables: `pos` is the back-center of each fixture at its base, sitting on a wall's inner face
+// (walls are 0.15 m thick, so faces are 0.075 m off the wall line). M6 fills in the full set (~25).
 
 const DOOR = { width: 0.9, height: 2.05 } as const;
+const FACE = 0.075; // half the wall thickness
 
 export const elmStreet: LevelDef = {
   id: 'elm-street',
@@ -57,5 +59,49 @@ export const elmStreet: LevelDef = {
     },
     { from: { x: 5, z: 0 }, to: { x: 5, z: 5 } },
     { from: { x: 7.5, z: 0 }, to: { x: 7.5, z: 5 } },
+  ],
+  inspectables: [
+    // Kitchen
+    { id: 'kitchen-sink', name: 'Kitchen sink', fixture: 'sink', transform: { pos: { x: 2.5, y: 0, z: FACE } } },
+    {
+      id: 'kitchen-counter-outlet',
+      name: 'Counter receptacle',
+      fixture: 'outlet',
+      transform: { pos: { x: 1.5, y: 1.05, z: FACE } },
+    },
+    {
+      id: 'kitchen-wall-outlet',
+      name: 'Wall receptacle',
+      fixture: 'outlet',
+      transform: { pos: { x: FACE, y: 0.3, z: 3 }, rotY: 90 },
+    },
+    {
+      id: 'kitchen-switch',
+      name: 'Kitchen light switch',
+      fixture: 'switch',
+      transform: { pos: { x: 1.8, y: 1.2, z: 5 - FACE }, rotY: 180 },
+    },
+    // Bathroom
+    { id: 'bath-vanity', name: 'Bathroom vanity', fixture: 'sink', transform: { pos: { x: 5.6, y: 0, z: FACE } } },
+    { id: 'bath-toilet', name: 'Toilet', fixture: 'toilet', transform: { pos: { x: 6.9, y: 0, z: FACE } } },
+    {
+      id: 'bath-outlet',
+      name: 'Bathroom receptacle',
+      fixture: 'outlet',
+      transform: { pos: { x: 5 + FACE, y: 1.05, z: 0.9 }, rotY: 90 },
+    },
+    // Utility
+    {
+      id: 'utility-panel',
+      name: 'Main panel',
+      fixture: 'panel',
+      transform: { pos: { x: 10 - FACE, y: 1.2, z: 2 }, rotY: -90 },
+    },
+    {
+      id: 'utility-water-heater',
+      name: 'Water heater',
+      fixture: 'water-heater',
+      transform: { pos: { x: 8.2, y: 0, z: FACE } },
+    },
   ],
 };

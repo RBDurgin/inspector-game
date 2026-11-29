@@ -15,3 +15,9 @@ export interface Box {
   maxY: number;
   maxZ: number;
 }
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}

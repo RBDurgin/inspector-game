@@ -1,4 +1,4 @@
-import type { Vec2 } from './geometry';
+import type { Vec2, Vec3 } from './geometry';
 
 /** A door or window cut into a wall. */
 export interface OpeningDef {
@@ -38,4 +38,21 @@ export interface LevelDef {
   wallColor: number;
   rooms: RoomDef[];
   walls: WallDef[];
+  inspectables: InspectableDef[];
+}
+
+export type FixtureKind = 'outlet' | 'switch' | 'panel' | 'sink' | 'toilet' | 'water-heater';
+
+/**
+ * Something the player can inspect. `pos` is the back-center of the fixture's footprint at its base: the back
+ * sits against the wall and the front faces local +z. `rotY` turns the fixture about +Y in degrees, in
+ * multiples of 90 (0 faces +z, 90 faces +x, 180 faces -z, -90 faces -x).
+ */
+export interface InspectableDef {
+  id: string;
+  name: string;
+  fixture: FixtureKind;
+  transform: { pos: Vec3; rotY?: number };
+  /** Fixture state that defects override and tools read (M4/M5). */
+  props?: Record<string, number | string | boolean>;
 }

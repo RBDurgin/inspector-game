@@ -121,7 +121,19 @@ high loop or air gap · hot and cold supplies reversed.
    bath, utility, hall) that M6 fills in. `?debug=1` draws the collider boxes. The game states are only
    `title | inspecting` so far, and losing pointer lock shows a pause overlay. Tests flood-fill the level to prove
    every room is reachable and the player can't leave the house.
-3. **M2 Interaction**: center reticle, raycast hover highlight, "E to inspect" prompt on inspectables.
+3. **M2 Interaction** ✅: center reticle, raycast hover highlight, "E to inspect" prompt on inspectables.
+   Done. `InspectableDef` also has a display `name`; `props` is optional and `candidateDefects` comes in M5.
+   `transform.pos` is the fixture's back-center at its base (the back sits on the wall face and the front faces
+   local +z), and `rotY` must be a multiple of 90°. The pure `world/fixtures/specs.ts` holds each fixture kind's
+   size, its `solid` flag (floor fixtures block movement), and a `hitPad`. From these it computes world AABBs for
+   colliders and padded hitboxes, so small outlets are easy to aim at. The mesh factories (`electrical.ts`,
+   `plumbing.ts`) build to the same sizes. Picking is pure as well: `inspection/targeting.ts` casts a slab-method
+   ray against the hitboxes, with wall boxes as occluders and a 2.2 m reach. It does not use a three.js
+   Raycaster. Hovering tints the fixture's materials with emissive. For now, E only shows a toast; M3 swaps in the
+   clipboard. `Input.consumePress` gives edge-triggered keys. `?debug=1` also draws the hitboxes in cyan and
+   exposes `window.game`. The Elm Street blockout has 9 placeholder inspectables. Tests check that fixtures sit
+   inside rooms without cutting into walls or each other, that rooms stay reachable with solid fixtures, and that
+   aiming works without seeing through walls.
 4. **M3 Codebook + Clipboard**: violation catalog, clipboard panel, tagging state.
 5. **M4 Tools**: tool interface and the four tools, tool HUD, readings shown on the clipboard.
 6. **M5 Seeding + Report**: seeded defect activation, submit-report flow, scoring, report screen.

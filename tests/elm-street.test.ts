@@ -3,12 +3,20 @@ import { elmStreet } from '../src/data/levels/elm-street';
 import { wallBoxes } from '../src/world/walls';
 import { overlapsAny, type Body } from '../src/world/collision';
 import { PLAYER } from '../src/player/movement';
-import type { Vec2 } from '../src/world/geometry';
+import type { Box, Vec2 } from '../src/world/geometry';
+import { fixtureBox, fixtureColliders, fixtureHitbox } from '../src/world/fixtures/specs';
+import { pickTarget } from '../src/inspection/targeting';
 
 const level = elmStreet;
-const colliders = level.walls.flatMap((w) =>
-  wallBoxes(w, { height: level.wallHeight, thickness: level.wallThickness }),
-);
+const walls = level.walls.flatMap((w) => wallBoxes(w, { height: level.wallHeight, thickness: level.wallThickness }));
+const colliders = [...walls, ...fixtureColliders(level.inspectables)];
+const targets = level.inspectables.map((d) => ({ id: d.id, box: fixtureHitbox(d) }));
+
+const EPS = 1e-6;
+const overlaps = (a: Box, b: Box) =>
+  a.minX < b.maxX - EPS && a.maxX > b.minX + EPS &&
+  a.minY < b.maxY - EPS && a.maxY > b.minY + EPS &&
+  a.minZ < b.maxZ - EPS && a.maxZ > b.minZ + EPS;
 const body: Body = { radius: PLAYER.radius, bottom: 0, top: PLAYER.standHeight };
 
 /** Flood-fills walkable grid cells from the spawn point, stepping in small increments. */
@@ -32,7 +40,7 @@ function reachableCells(step = 0.1): Set<string> {
 
 describe('Elm Street level', () => {
   it('builds walls without errors', () => {
-    expect(colliders.length).toBeGreaterThan(level.walls.length);
+    expect(walls.length).toBeGreaterThan(level.walls.length);
   });
 
   it('spawns the player in open space', () => {
@@ -50,5 +58,39 @@ describe('Elm Street level', () => {
       const [x, z] = k.split(',').map((n) => Number(n) * step) as [number, number];
       expect(x > 0 && x < 10 && z > 0 && z < 7, `cell ${k} is outside the house`).toBe(true);
     }
+  });
+
+  it('has unique inspectable ids', () => {
+    const ids = level.inspectables.map((d) => d.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('places every fixture inside a room without cutting into walls or other fixtures', () => {
+    const boxes = level.inspectables.map((d) => ({ id: d.id, box: fixtureBox(d) }));
+    for (const { id, box } of boxes) {
+      const cx = (box.minX + box.maxX) / 2;
+      const cz = (box.minZ + box.maxZ) / 2;
+      const room = level.rooms.find((r) => cx > r.min.x && cx < r.max.x && cz > r.min.z && cz < r.max.z);
+      expect(room, `${id} is not inside a room`).toBeDefined();
+      expect(box.maxY, `${id} pokes through the ceiling`).toBeLessThanOrEqual(level.wallHeight);
+      for (const w of walls) expect(overlaps(box, w), `${id} cuts into a wall`).toBe(false);
+      for (const o of boxes) if (o.id !== id) expect(overlaps(box, o.box), `${id} overlaps ${o.id}`).toBe(false);
+    }
+  });
+
+  it('lets the player aim at a fixture from in front of it', () => {
+    // Stand 1 m in front of the kitchen counter outlet at eye height and look straight at it.
+    const def = level.inspectables.find((d) => d.id === 'kitchen-counter-outlet')!;
+    const eye = { x: def.transform.pos.x, y: 1.6, z: def.transform.pos.z + 1 };
+    const to = { x: 0, y: def.transform.pos.y + 0.06 - eye.y, z: -1 };
+    const len = Math.hypot(to.x, to.y, to.z);
+    const dir = { x: to.x / len, y: to.y / len, z: to.z / len };
+    expect(pickTarget(eye, dir, targets, walls)?.id).toBe('kitchen-counter-outlet');
+  });
+
+  it('cannot aim at the bathroom outlet through the kitchen wall', () => {
+    const def = level.inspectables.find((d) => d.id === 'bath-outlet')!;
+    const eye = { x: 4.4, y: def.transform.pos.y + 0.06, z: def.transform.pos.z };
+    expect(pickTarget(eye, { x: 1, y: 0, z: 0 }, targets, walls)).toBeNull();
   });
 });

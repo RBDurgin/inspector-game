@@ -3,10 +3,17 @@ import type { Box } from './geometry';
 import type { LevelDef } from './levelTypes';
 import { wallBoxes } from './walls';
 import { boxMesh } from './fixtures/structure';
+import { createFixture } from './fixtures';
+import { fixtureColliders, fixtureHitbox } from './fixtures/specs';
+import { Inspectable } from '../inspection/Inspectable';
 
 export interface BuiltLevel {
   root: THREE.Group;
+  /** Movement colliders: walls plus solid fixtures. */
   colliders: Box[];
+  /** Wall boxes only; these block the interaction raycast. */
+  walls: Box[];
+  inspectables: Inspectable[];
 }
 
 const SLAB = 0.05;
@@ -64,8 +71,29 @@ export function buildLevel(level: LevelDef, opts: { debug?: boolean } = {}): Bui
       colliders.push(box);
     }
   }
+  const walls = [...colliders];
+
+  const inspectables: Inspectable[] = [];
+  for (const def of level.inspectables) {
+    const obj = createFixture(def.fixture);
+    obj.name = `inspectable:${def.id}`;
+    obj.position.set(def.transform.pos.x, def.transform.pos.y, def.transform.pos.z);
+    obj.rotation.y = THREE.MathUtils.degToRad(def.transform.rotY ?? 0);
+    root.add(obj);
+    inspectables.push(new Inspectable(def, obj, fixtureHitbox(def)));
+  }
+  colliders.push(...fixtureColliders(level.inspectables));
 
   if (opts.debug) {
+    for (const i of inspectables) {
+      const b = i.hitbox;
+      root.add(
+        new THREE.Box3Helper(
+          new THREE.Box3(new THREE.Vector3(b.minX, b.minY, b.minZ), new THREE.Vector3(b.maxX, b.maxY, b.maxZ)),
+          0x33ccff,
+        ),
+      );
+    }
     for (const c of colliders) {
       const helper = new THREE.Box3Helper(
         new THREE.Box3(new THREE.Vector3(c.minX, c.minY, c.minZ), new THREE.Vector3(c.maxX, c.maxY, c.maxZ)),
@@ -75,5 +103,5 @@ export function buildLevel(level: LevelDef, opts: { debug?: boolean } = {}): Bui
     }
   }
 
-  return { root, colliders };
+  return { root, colliders, walls, inspectables };
 }

@@ -5,6 +5,8 @@ import { buildLevel } from '../world/LevelBuilder';
 import type { LevelDef } from '../world/levelTypes';
 import { FirstPersonController } from '../player/FirstPersonController';
 import { Overlay } from '../ui/screens';
+import { Hud } from '../ui/hud';
+import { Interaction } from '../inspection/Interaction';
 
 /** Title → Briefing → Inspecting → Report (M1 has Title and Inspecting; the rest arrive in later milestones). */
 export type GameState = 'title' | 'inspecting';
@@ -22,6 +24,8 @@ export class Game {
   private readonly input = new Input();
   private readonly player: FirstPersonController;
   private readonly overlay: Overlay;
+  private readonly hud: Hud;
+  private readonly interaction: Interaction;
   private readonly timer = new THREE.Timer();
   private state: GameState = 'title';
 
@@ -45,6 +49,8 @@ export class Game {
     this.scene.add(built.root);
 
     this.player = new FirstPersonController(this.camera, document.body, this.input, built.colliders, level.spawn);
+    this.interaction = new Interaction(built.inspectables, built.walls);
+    this.hud = new Hud(container);
 
     this.overlay = new Overlay(container);
     this.overlay.show(GAME_TITLE, `${level.name} · click to start inspecting`);
@@ -52,9 +58,13 @@ export class Game {
     this.player.controls.addEventListener('lock', () => {
       this.state = 'inspecting';
       this.overlay.hide();
+      this.hud.setVisible(true);
     });
     this.player.controls.addEventListener('unlock', () => {
       this.input.clear();
+      this.interaction.clear();
+      this.hud.setTarget(null);
+      this.hud.setVisible(false);
       this.overlay.show('Paused', 'Click to resume');
     });
 
@@ -72,8 +82,22 @@ export class Game {
   private frame(t: number): void {
     this.timer.update(t);
     const dt = Math.min(this.timer.getDelta(), MAX_DT);
-    if (this.state === 'inspecting') this.player.update(dt);
+    if (this.state === 'inspecting' && this.player.controls.isLocked) {
+      this.player.update(dt);
+      this.updateInteraction();
+    }
     this.renderer.render(this.scene, this.camera);
+  }
+
+  private updateInteraction(): void {
+    const target = this.interaction.update(this.camera);
+    this.hud.setTarget(target?.def.name ?? null);
+    // Always consume E so a press aimed at nothing doesn't fire later on the next hover.
+    const inspect = this.input.consumePress('KeyE');
+    if (inspect && target) {
+      // M3 replaces this with the clipboard panel.
+      this.hud.toast(`Inspecting: ${target.def.name}`);
+    }
   }
 
   private readonly onResize = (): void => {
