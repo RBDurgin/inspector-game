@@ -1,24 +1,71 @@
 // Pure, deterministic defect seeding: a seed and a difficulty pick which candidate defects are active this run.
 import type { LevelDef } from '../world/levelTypes';
+import type { CandidateDefect } from '../world/levelTypes';
 import type { PropOverrides } from '../inspection/props';
+import { getViolation } from '../data/codebook';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
 
 export interface DifficultyPreset {
+  label: string;
+  /** One line for the title screen. */
+  blurb: string;
   /** Defect count range (inclusive) when the house isn't clean. */
   min: number;
   max: number;
   /** Chance the house is fully compliant, so PASS is the right call. */
   cleanChance: number;
+  /**
+   * How likely an item's tool-only defects are picked, relative to visual ones (weight 1). Below 1 favors defects
+   * you can see; above 1 favors ones you need the tape, tester, level, or flashlight to find.
+   */
+  toolWeight: number;
 }
 
-/** Placeholder tuning; M7 adjusts these. */
 export const DIFFICULTY_PRESETS: Record<Difficulty, DifficultyPreset> = {
-  easy: { min: 1, max: 2, cleanChance: 0.1 },
-  normal: { min: 2, max: 4, cleanChance: 0.1 },
-  hard: { min: 4, max: 6, cleanChance: 0.05 },
+  easy: {
+    label: 'Easy',
+    blurb: 'A careful contractor. Mostly defects you can spot by eye.',
+    min: 2,
+    max: 3,
+    cleanChance: 0.08,
+    toolWeight: 0.35,
+  },
+  normal: {
+    label: 'Normal',
+    blurb: 'A typical job. Bring your tools.',
+    min: 3,
+    max: 5,
+    cleanChance: 0.06,
+    toolWeight: 1,
+  },
+  hard: {
+    label: 'Hard',
+    blurb: 'The lowest bidder. Lots of defects, mostly hidden.',
+    min: 5,
+    max: 8,
+    cleanChance: 0.04,
+    toolWeight: 2.5,
+  },
 };
+
+/** The weight of one candidate under a preset: visual defects weigh 1, tool-detected ones `toolWeight`. */
+export function candidateWeight(c: CandidateDefect, preset: DifficultyPreset): number {
+  const detection = getViolation(c.violation)?.detection ?? 'visual';
+  return detection === 'visual' ? 1 : preset.toolWeight;
+}
+
+/** Picks an index from `weights` with one rng draw. */
+export function weightedIndex(weights: readonly number[], r: number): number {
+  const total = weights.reduce((a, w) => a + w, 0);
+  let x = r * total;
+  for (let i = 0; i < weights.length; i++) {
+    x -= weights[i]!;
+    if (x < 0) return i;
+  }
+  return weights.length - 1;
+}
 
 export interface ActiveDefect {
   itemId: string;
@@ -38,6 +85,13 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
+/** Seeds the title screen offers: short enough to read aloud. */
+export const MAX_RANDOM_SEED = 999_999;
+
+export function randomSeed(random: () => number = Math.random): number {
+  return 1 + Math.floor(random() * MAX_RANDOM_SEED);
+}
+
 /** A seed from user text: a non-negative integer below 2^32, or null. */
 export function parseSeed(text: string | null | undefined): number | null {
   if (text == null || !/^\d{1,10}$/.test(text.trim())) return null;
@@ -50,7 +104,8 @@ export function parseDifficulty(text: string | null | undefined): Difficulty | n
 }
 
 /**
- * Activates defects for one run: at most one per item, chosen from each item's `candidateDefects`. The same
+ * Activates defects for one run: at most one per item, chosen from each item's `candidateDefects` (weighted by
+ * the preset's `toolWeight`). The same
  * level, seed, and difficulty always give the same result. Returned in level order.
  */
 export function rollDefects(level: LevelDef, seed: number, difficulty: Difficulty): ActiveDefect[] {
@@ -61,19 +116,22 @@ export function rollDefects(level: LevelDef, seed: number, difficulty: Difficult
   const span = preset.max - preset.min + 1;
   const count = Math.min(eligible.length, preset.min + Math.floor(rng() * span));
 
-  // Fisher–Yates shuffle, then take the first `count`.
-  const order = eligible.map((_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [order[i], order[j]] = [order[j]!, order[i]!];
-  }
-  const picked = new Set(order.slice(0, count));
+  // Weighted sampling without replacement (Efraimidis–Spirakis): each item draws key = r^(1/w) and the
+  // `count` largest keys win. An item weighs the mean of its candidates' weights, so on hard the items that can
+  // hide a tool-only defect are picked more often.
+  const keyed = eligible.map((def, i) => {
+    const ws = def.candidateDefects!.map((c) => candidateWeight(c, preset));
+    const w = ws.reduce((a, x) => a + x, 0) / ws.length;
+    return { i, key: rng() ** (1 / w) };
+  });
+  keyed.sort((a, b) => b.key - a.key || a.i - b.i);
+  const picked = new Set(keyed.slice(0, count).map((k) => k.i));
 
   const out: ActiveDefect[] = [];
   eligible.forEach((def, i) => {
     if (!picked.has(i)) return;
     const cands = def.candidateDefects!;
-    const c = cands[Math.floor(rng() * cands.length)]!;
+    const c = cands[weightedIndex(cands.map((x) => candidateWeight(x, preset)), rng())]!;
     out.push({ itemId: def.id, violation: c.violation, apply: { ...c.apply } });
   });
   return out;

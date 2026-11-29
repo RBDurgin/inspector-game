@@ -4,6 +4,7 @@ import type { Box, Vec2 } from '../world/geometry';
 import { moveAndCollide, overlapsAny, type Body } from '../world/collision';
 import type { Input } from '../core/Input';
 import { moveSpeed, PLAYER, wishDirection, type MoveInput } from './movement';
+import type { Gait } from '../audio/footsteps';
 
 /** Mouse-look via pointer lock, WASD + sprint + crouch, sliding collision against box colliders. */
 export class FirstPersonController {
@@ -12,6 +13,8 @@ export class FirstPersonController {
   private crouched = false;
   private eyeHeight: number = PLAYER.standHeight - PLAYER.eyeOffset;
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ');
+  /** How far the player actually moved in the last update (after collision), and how. */
+  private moved: { distance: number; gait: Gait } = { distance: 0, gait: 'walk' };
 
   constructor(
     private readonly camera: THREE.PerspectiveCamera,
@@ -30,7 +33,12 @@ export class FirstPersonController {
     return this.pos;
   }
 
+  get lastMove(): Readonly<{ distance: number; gait: Gait }> {
+    return this.moved;
+  }
+
   update(dt: number): void {
+    this.moved = { distance: 0, gait: 'walk' };
     if (!this.controls.isLocked) return;
     const i = this.input;
     const move: MoveInput = {
@@ -50,7 +58,12 @@ export class FirstPersonController {
     const dir = wishDirection(move, this.euler.y);
     const step = moveSpeed(move, this.crouched) * dt;
     if (step > 0 && (dir.x !== 0 || dir.z !== 0)) {
+      const before = this.pos;
       this.pos = moveAndCollide(this.pos, { x: dir.x * step, z: dir.z * step }, this.body(this.crouched), this.colliders);
+      this.moved = {
+        distance: Math.hypot(this.pos.x - before.x, this.pos.z - before.z),
+        gait: this.crouched ? 'crouch' : move.sprint ? 'sprint' : 'walk',
+      };
     }
 
     const targetEye = (this.crouched ? PLAYER.crouchHeight : PLAYER.standHeight) - PLAYER.eyeOffset;

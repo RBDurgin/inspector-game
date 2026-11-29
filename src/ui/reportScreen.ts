@@ -11,6 +11,7 @@ export interface ReportRequest {
   difficulty: Difficulty;
   onReplay: () => void;
   onNew: () => void;
+  onTitle: () => void;
 }
 
 const OUTCOME_LABELS: Record<Outcome, string> = {
@@ -60,12 +61,12 @@ export class ReportScreen {
     const { score: s } = req;
     const sheet = el('div', 'clipboard report');
     const head = el('header', 'report-head');
-    const title = el('div', '');
-    title.append(
+    const heading = el('div', '');
+    heading.append(
       el('h2', '', 'Inspection report'),
       el('p', 'clipboard-status', `Seed ${req.seed} · ${req.difficulty}`),
     );
-    head.append(title, el('div', `report-grade grade-${s.grade}`, s.grade));
+    head.append(heading, el('div', `report-grade grade-${s.grade}`, s.grade));
 
     const summary = el('p', 'report-summary');
     summary.append(
@@ -99,7 +100,9 @@ export class ReportScreen {
     replay.addEventListener('click', req.onReplay);
     const next = el('button', 'verdict verdict-pass', 'Next inspection');
     next.addEventListener('click', req.onNew);
-    buttons.append(replay, next);
+    const title = el('button', 'verdict', 'Title screen');
+    title.addEventListener('click', req.onTitle);
+    buttons.append(title, replay, next);
 
     sheet.append(head, summary, list, buttons);
     this.el.replaceChildren(sheet);

@@ -201,7 +201,25 @@ high loop or air gap · hot and cold supplies reversed.
    Inspecting: clicking the title opens the work order, and Enter or its button starts the inspection (pointer lock).
    **B** reopens it mid-run (game state `briefing`, not a pause). Tests check that every item can be aimed at from a
    reachable standing or crouching spot, and that the briefing counts match the level.
-8. **M7 Polish**: title screen, sound effects, tuned difficulty presets, seed shown/entered on the title screen.
+8. **M7 Polish** ✅: title screen, sound effects, tuned difficulty presets, seed shown/entered on the title screen.
+   Done. `main.ts` now shows `ui/titleScreen.ts` *before* the `Game` is built, because the seed and difficulty decide
+   the house. The title has three difficulty cards (click or 1–3), a seed field with a Random button and validation, a
+   sound toggle, and the controls. Enter or Start builds the game and opens the work order (`Game.begin()`). The pure
+   `core/runSetup.ts` parses `?seed=&difficulty=&debug=&go=` and builds the next query string. Starting a run writes
+   `seed` and `difficulty` into the URL (`history.replaceState`), so a refresh or a shared link gives the same house.
+   The report's "Same house again" / "Next inspection" reload with `go=1` to skip the title (the flag isn't left in the
+   URL), and a new "Title screen" button goes back. The pause screen also shows the seed. **Difficulty presets** now
+   have a label, a blurb, a count range, a clean-house chance, and a `toolWeight`: visual defects weigh 1 and tool-only
+   ones weigh `toolWeight`, both when picking an item's candidate and when picking which items get defects (weighted
+   sampling without replacement). Tuned values: easy 2–3 defects, 8% clean, toolWeight 0.35 (≈2.3 defects, ~27% need
+   a tool); normal 3–5, 6%, 1 (≈3.7, ~50%); hard 5–8, 4%, 2.5 (≈6.2, ~70%). Tests check that the mean count and the
+   tool share rise with difficulty. **Sound** is synthesized with WebAudio in `audio/Sfx.ts` (no asset files):
+   footsteps, equip/holster, a sound per tool, "nope" when a tool doesn't apply, paper for the clipboard, work order,
+   and submit dialog, pen scratches for tags, a stamp on submit, and a grade jingle on the report. The AudioContext
+   starts on the title's click/key, and **M** toggles mute (saved in localStorage, guarded with try/catch). The pure
+   parts are tested: `audio/footsteps.ts` (`StepCadence`, one step per stride by gait, independent of frame rate) and
+   `audio/jingles.ts` (notes per grade). The controller exposes `lastMove` (distance after collision and gait) to drive
+   the footsteps.
 
 Later (v2+): framing trade, contractor dialogue, bribes and reputation, multiple job sites, GLTF art, career mode.
 

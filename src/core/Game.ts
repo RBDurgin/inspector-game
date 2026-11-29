@@ -23,9 +23,12 @@ import { SubmitDialog } from '../ui/submitDialog';
 import { ReportScreen } from '../ui/reportScreen';
 import { BriefingScreen } from '../ui/briefingScreen';
 import { buildBriefing, type Briefing } from '../inspection/briefing';
+import type { Sfx } from '../audio/Sfx';
+import { StepCadence } from '../audio/footsteps';
 
 /**
- * Title → Briefing → Inspecting → Report. While inspecting, the clipboard panel, the submit dialog, the briefing
+ * Title → Briefing → Inspecting → Report. The title screen runs before the Game exists (see main.ts); `begin()`
+ * leaves the `title` state for the work order. While inspecting, the clipboard panel, the submit dialog, the briefing
  * (B reopens it), and the pause screen all release the pointer.
  */
 export type GameState = 'title' | 'briefing' | 'inspecting' | 'clipboard' | 'submit' | 'paused' | 'report';
@@ -37,9 +40,15 @@ export interface GameOptions {
   debug?: boolean;
   seed: number;
   difficulty: Difficulty;
-  /** Starts a run with the given seed (the report's replay / next buttons). */
+  sfx: Sfx;
+  /** Starts a run with the given seed, or a new one (the report's replay / next buttons). */
   onRestart: (seed: number | null) => void;
+  /** Goes back to the title screen. */
+  onTitle: () => void;
 }
+
+/** Footstep loudness by gait. */
+const STEP_VOLUME = { crouch: 0.45, walk: 0.8, sprint: 1.1 } as const;
 
 const MAX_DT = 0.1;
 
@@ -67,6 +76,7 @@ export class Game {
   readonly truth: ItemTruth[];
   private result: ReportScore | null = null;
   private readonly timer = new THREE.Timer();
+  private readonly steps = new StepCadence();
   private state: GameState = 'title';
   private tool: ToolId | null = null;
 
@@ -116,7 +126,7 @@ export class Game {
     if (opts.debug) this.hud.setDebugTruth(this.debugTruthLines());
 
     this.overlay = new Overlay(container);
-    this.overlay.show(GAME_TITLE, `${level.name} · seed ${opts.seed} · ${opts.difficulty} · click to read the work order`);
+    this.overlay.hide();
     this.overlay.el.addEventListener('click', () => {
       if (this.state === 'title') this.openBriefing();
       else this.player.controls.lock();
@@ -163,11 +173,18 @@ export class Game {
     this.renderer.setAnimationLoop((t: number) => this.frame(t));
   }
 
+  /** Opens the work order that leads into the inspection. */
+  begin(): void {
+    if (this.state === 'title') this.openBriefing();
+  }
+
   private frame(t: number): void {
     this.timer.update(t);
     const dt = Math.min(this.timer.getDelta(), MAX_DT);
     if (this.state === 'inspecting' && this.player.controls.isLocked) {
       this.player.update(dt);
+      const { distance, gait } = this.player.lastMove;
+      if (this.steps.advance(distance, gait)) this.opts.sfx.play('step', { volume: STEP_VOLUME[gait] });
       this.updateInteraction();
     }
     this.renderer.render(this.scene, this.camera);
@@ -183,6 +200,7 @@ export class Game {
     const inspect = this.input.consumePress('KeyE');
     const submit = this.input.consumePress('KeyR');
     const brief = this.input.consumePress('KeyB');
+    if (this.input.consumePress('KeyM')) this.toggleSound();
     if (use && this.tool) this.useToolOn(this.tool, target);
     if (inspect && target) this.openClipboard(target);
     else if (submit) this.openSubmit();
@@ -194,8 +212,16 @@ export class Game {
     for (const id of TOOL_IDS) {
       const key = TOOLS[id].key;
       if (!this.input.consumePress(`Digit${key}`) && !this.input.consumePress(`Numpad${key}`)) continue;
-      this.setTool(id === this.tool ? null : id);
+      const next = id === this.tool ? null : id;
+      this.opts.sfx.play(next ? 'equip' : 'holster');
+      this.setTool(next);
     }
+  }
+
+  private toggleSound(): void {
+    const muted = this.opts.sfx.toggleMuted();
+    this.hud.toast(`Sound ${muted ? 'off' : 'on'}`);
+    this.opts.sfx.play('click');
   }
 
   private setTool(tool: ToolId | null): void {
@@ -208,14 +234,18 @@ export class Game {
     const name = TOOLS[tool].name;
     if (!target) {
       // The flashlight is useful on its own; the others need something to measure.
-      if (tool !== 'flashlight') this.hud.toast(`Aim at a fixture to use the ${name.toLowerCase()}.`);
+      if (tool === 'flashlight') return this.opts.sfx.play('tool-flashlight');
+      this.opts.sfx.play('nope');
+      this.hud.toast(`Aim at a fixture to use the ${name.toLowerCase()}.`);
       return;
     }
     const result = useTool(tool, { def: target.def, state: target.state, level: this.level });
     if (!result.ok) {
+      this.opts.sfx.play('nope');
       this.hud.toast(result.message);
       return;
     }
+    this.opts.sfx.play(`tool-${tool}`);
     this.readings.record(target.id, result.reading);
     this.hud.toastReading(`${name} · ${target.def.name}`, result.reading.lines);
   }
@@ -224,6 +254,7 @@ export class Game {
     this.state = 'clipboard';
     this.hud.setTarget(null);
     this.player.controls.unlock();
+    this.opts.sfx.play('paper');
     this.clipboardPanel.open({
       name: target.def.name,
       trade: FIXTURE_TRADE[target.def.fixture],
@@ -232,10 +263,12 @@ export class Game {
       readings: this.readings.get(target.id),
       onTag: (tag) => {
         this.clipboard.set(target.id, tag);
+        this.opts.sfx.play(tag.kind === 'ok' ? 'tag-ok' : 'tag');
         this.hud.toast(`${target.def.name}: ${tagLabel(tag)}`);
       },
       onClear: () => {
         this.clipboard.clear(target.id);
+        this.opts.sfx.play('click');
         this.hud.toast(`${target.def.name}: tag cleared`);
       },
       onClose: () => this.closeClipboard(),
@@ -254,6 +287,8 @@ export class Game {
     this.overlay.hide();
     this.hud.setTarget(null);
     if (this.player.controls.isLocked) this.player.controls.unlock();
+    // The title's start button already stamped; a reopened work order rustles.
+    if (!first) this.opts.sfx.play('paper');
     this.briefingScreen.open({
       briefing: this.briefing,
       startLabel: first ? 'Start inspection' : 'Back to work',
@@ -265,6 +300,7 @@ export class Game {
     this.state = 'submit';
     this.hud.setTarget(null);
     this.player.controls.unlock();
+    this.opts.sfx.play('paper');
     const s = this.clipboard.summary();
     this.submitDialog.open({
       tagged: s.tagged,
@@ -287,6 +323,8 @@ export class Game {
     this.hud.setVisible(false);
     this.overlay.hide();
     if (this.player.controls.isLocked) this.player.controls.unlock();
+    this.opts.sfx.play('stamp');
+    this.opts.sfx.playJingle(this.result.grade);
     this.reportScreen.show({
       score: this.result,
       names: new Map(this.inspectables.map((i) => [i.id, i.def.name])),
@@ -294,6 +332,7 @@ export class Game {
       difficulty: this.opts.difficulty,
       onReplay: () => this.opts.onRestart(this.opts.seed),
       onNew: () => this.opts.onRestart(null),
+      onTitle: () => this.opts.onTitle(),
     });
     return this.result;
   }
@@ -321,7 +360,7 @@ export class Game {
     this.interaction.clear();
     this.hud.setTarget(null);
     this.hud.setVisible(false);
-    this.overlay.show('Paused', 'Click to resume');
+    this.overlay.show('Paused', `Click to resume · ${this.level.name} · seed ${this.opts.seed} · ${this.opts.difficulty}`);
   }
 
   private updateProgress(): void {
