@@ -1,8 +1,8 @@
 import type { InspectableDef, LevelDef } from '../../world/levelTypes';
 import type { FixtureState } from '../props';
 
-/** The inspector's tools (number keys 1–4, used with left-click). */
-export const TOOL_IDS = ['tape', 'tester', 'level', 'flashlight'] as const;
+/** The inspector's tools (number keys 1–5, used with left-click). */
+export const TOOL_IDS = ['tape', 'tester', 'level', 'flashlight', 'moisture'] as const;
 export type ToolId = (typeof TOOL_IDS)[number];
 
 export const TOOL_NAMES: Record<ToolId, string> = {
@@ -10,6 +10,7 @@ export const TOOL_NAMES: Record<ToolId, string> = {
   tester: 'Outlet tester',
   level: 'Level',
   flashlight: 'Flashlight',
+  moisture: 'Moisture meter',
 };
 
 /** What a tool reads from: the aimed item's definition and resolved state, plus the level for measurements. */
@@ -30,7 +31,7 @@ export type ToolResult = { ok: true; reading: Reading } | { ok: false; message: 
 export interface Tool {
   id: ToolId;
   name: string;
-  /** Keyboard shortcut, "1"–"4". */
+  /** Keyboard shortcut, "1"–"5". */
   key: string;
   use(ctx: ToolContext): ToolResult;
 }

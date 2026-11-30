@@ -1,6 +1,6 @@
 // Pure: the work order shown before an inspection. Flavor text comes from the level's `briefing`; the room-by-room
 // item counts are derived from the inspectables, so they can't drift from the level.
-import { FIXTURE_TRADE, type Trade } from '../data/codebook';
+import { FIXTURE_TRADE, TRADES, type Trade } from '../data/codebook';
 import type { LevelDef } from '../world/levelTypes';
 import { POINTS } from '../scoring/scoring';
 import type { Difficulty } from '../scoring/seed';
@@ -17,6 +17,8 @@ export interface Briefing {
   contractor: string;
   scope: string;
   contractorNote: string;
+  /** The site's trades, in codebook order: the columns of the room table. */
+  trades: readonly Trade[];
   /** Rooms with at least one item to inspect, in level order. */
   rooms: BriefingRoom[];
   total: number;
@@ -40,7 +42,8 @@ export function scoringRules(): string[] {
 
 /** Throws if an inspectable isn't inside any room (a level data bug). */
 export function buildBriefing(level: LevelDef, seed: number, difficulty: Difficulty): Briefing {
-  const counts = new Map(level.rooms.map((r) => [r.id, { electrical: 0, plumbing: 0 } as Record<Trade, number>]));
+  const zero = (): Record<Trade, number> => ({ framing: 0, electrical: 0, plumbing: 0 });
+  const counts = new Map(level.rooms.map((r) => [r.id, zero()]));
   for (const def of level.inspectables) {
     const room = roomOf(level, def);
     if (!room) throw new Error(`${def.id} is not inside a room`);
@@ -48,10 +51,11 @@ export function buildBriefing(level: LevelDef, seed: number, difficulty: Difficu
   }
   const rooms = level.rooms
     .map((r) => ({ name: r.name, counts: counts.get(r.id)! }))
-    .filter((r) => r.counts.electrical + r.counts.plumbing > 0);
+    .filter((r) => TRADES.some((t) => r.counts[t] > 0));
   return {
     address: level.name,
     ...level.briefing,
+    trades: level.trades,
     rooms,
     total: level.inspectables.length,
     seed,

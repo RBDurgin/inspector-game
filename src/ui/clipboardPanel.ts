@@ -144,7 +144,7 @@ export class ClipboardPanel {
       for (const line of g.lines) dl.append(el('dd', '', line));
     }
     readings.append(dl);
-    if (req.readings.length === 0) readings.append(el('p', 'muted', 'No tool readings yet. Aim a tool (1–4) and click.'));
+    if (req.readings.length === 0) readings.append(el('p', 'muted', 'No tool readings yet. Aim a tool (1–5) and click.'));
 
     const list = el('ol', 'clipboard-options');
     this.rows = this.options.map((opt, i) => {

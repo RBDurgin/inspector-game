@@ -2,10 +2,21 @@
 // hitboxes and colliders computed here line up with what the player sees.
 import type { Box } from '../geometry';
 import type { FixtureKind, InspectableDef } from '../levelTypes';
+import { resolveFixture, type FixtureState } from '../../inspection/props';
+import { M_PER_IN } from '../../inspection/tools/units';
+
+export interface FixtureSize {
+  w: number;
+  h: number;
+  d: number;
+}
 
 export interface FixtureSpec {
-  /** Width (local x), height (y), and depth out from the wall (local +z), in meters. */
-  size: { w: number; h: number; d: number };
+  /**
+   * Width (local x), height (y), and depth out from the wall (local +z), in meters. Framing kinds size themselves
+   * from their props (see `stateSize`); for them this is only the fallback for the fixed dimensions.
+   */
+  size: FixtureSize;
   /** Floor-standing fixtures block movement; small wall-mounted ones don't. */
   solid: boolean;
   /** Extra margin around the hitbox so small fixtures are easy to aim at. */
@@ -20,7 +31,40 @@ export const FIXTURE_SPECS: Record<FixtureKind, FixtureSpec> = {
   sink: { size: { w: 0.9, h: 0.9, d: 0.6 }, solid: true, hitPad: 0.02 },
   toilet: { size: { w: 0.4, h: 0.8, d: 0.7 }, solid: true, hitPad: 0.02 },
   'water-heater': { size: { w: 0.56, h: 1.5, d: 0.56 }, solid: true, hitPad: 0.02 },
+  // A 4 ft run of studs, 8 ft tall, as deep as its studs.
+  'stud-bay': { size: { w: 48 * M_PER_IN, h: 96 * M_PER_IN, d: 3.5 * M_PER_IN }, solid: false, hitPad: 0.02 },
+  // Header plus the cripples above it; the box is as tall as a 2x12 header so a seeded shallow one keeps its hitbox.
+  header: { size: { w: 39 * M_PER_IN, h: 12 * M_PER_IN, d: 3.5 * M_PER_IN }, solid: false, hitPad: 0.03 },
+  joist: { size: { w: 144 * M_PER_IN, h: 9.25 * M_PER_IN, d: 1.5 * M_PER_IN }, solid: false, hitPad: 0.04 },
 };
+
+/** Jack stud thickness on each side of a header. */
+export const JACK_IN = 1.5;
+
+/**
+ * A fixture's size from its state. Framing members are sized by their size props (`SIZE_PROPS`), which defects
+ * never override, so sizing from the base props (hitboxes) and from the seeded state (meshes) agree.
+ */
+export function stateSize(state: FixtureState): FixtureSize {
+  const base = FIXTURE_SPECS[state.kind].size;
+  switch (state.kind) {
+    case 'stud-bay':
+      return { ...base, d: state.props.studDepthIn * M_PER_IN };
+    case 'header':
+      return { ...base, w: (state.props.spanIn + 2 * JACK_IN) * M_PER_IN };
+    case 'joist':
+      return { ...base, w: state.props.spanIn * M_PER_IN, h: state.props.depthIn * M_PER_IN };
+    default:
+      return base;
+  }
+}
+
+const SIZED_BY_PROPS: ReadonlySet<FixtureKind> = new Set(['stud-bay', 'header', 'joist']);
+
+/** A fixture's size from its level data (base props). */
+export function fixtureSize(def: InspectableDef): FixtureSize {
+  return SIZED_BY_PROPS.has(def.fixture) ? stateSize(resolveFixture(def)) : FIXTURE_SPECS[def.fixture].size;
+}
 
 /** Normalizes a rotation to one of 0, 90, 180, 270 degrees; throws on anything else. */
 export function quarterTurn(rotYDeg: number): 0 | 90 | 180 | 270 {
@@ -34,7 +78,7 @@ export function quarterTurn(rotYDeg: number): 0 | 90 | 180 | 270 {
  * z ∈ [0, d], rotated about +Y the same way three.js applies `rotation.y`.
  */
 export function fixtureBox(def: InspectableDef, pad = 0): Box {
-  const { w, h, d } = FIXTURE_SPECS[def.fixture].size;
+  const { w, h, d } = fixtureSize(def);
   const { pos, rotY = 0 } = def.transform;
   const hw = w / 2 + pad;
   const z0 = -pad;

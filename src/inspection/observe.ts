@@ -1,5 +1,14 @@
 // Pure: what the inspector sees by eye, without tools. These lines reveal the codebook's 'visual' defects.
-import type { FixtureState } from './props';
+import type { FixtureState, StudBayProps } from './props';
+import { holeNeedsNailPlate } from './truth';
+
+function cableRun(p: StudBayProps): string {
+  if (p.holeDiaIn <= 0) return 'Nothing runs through the studs';
+  if (p.nailPlate) return 'Cable runs through bored holes, with steel nail plates on the stud faces';
+  return holeNeedsNailPlate(p)
+    ? 'Cable runs through holes bored right behind the stud faces, with no nail plates'
+    : 'Cable runs through holes bored near the middle of the studs, with no nail plates';
+}
 
 export function observe(state: FixtureState): string[] {
   switch (state.kind) {
@@ -21,5 +30,19 @@ export function observe(state: FixtureState): string[] {
       return [state.props.tprEndThreaded ? 'TPR pipe end: threaded' : 'TPR pipe end: plain cut'];
     case 'toilet':
       return [];
+    case 'stud-bay': {
+      const lines = [cableRun(state.props)];
+      if (state.props.notchDepthIn > 0) lines.push('A notch is cut into one stud face');
+      return lines;
+    }
+    case 'header':
+      return [];
+    case 'joist': {
+      const p = state.props;
+      const lines: string[] = [];
+      if (p.notchDepthIn > 0) lines.push('A notch is cut into the bottom edge');
+      if (p.holeDiaIn > 0) lines.push('A hole is bored through the joist');
+      return lines;
+    }
   }
 }

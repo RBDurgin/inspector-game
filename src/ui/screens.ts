@@ -2,7 +2,7 @@
 export const CONTROLS_HTML =
   '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Shift</kbd> sprint · ' +
   '<kbd>C</kbd> crouch · mouse to look<br>' +
-  '<kbd>1</kbd>–<kbd>4</kbd> tools · click to use · <kbd>E</kbd> inspect · <kbd>B</kbd> work order<br>' +
+  '<kbd>1</kbd>–<kbd>5</kbd> tools · click to use · <kbd>E</kbd> inspect · <kbd>B</kbd> work order<br>' +
   '<kbd>R</kbd> submit report · <kbd>M</kbd> sound on/off · <kbd>Esc</kbd> pause';
 
 /** Full-screen HTML overlay for the paused screen. */

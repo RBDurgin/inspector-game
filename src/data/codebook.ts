@@ -3,14 +3,19 @@
 import type { FixtureKind } from '../world/levelTypes';
 import type { ToolId } from '../inspection/tools/types';
 
-export type Trade = 'electrical' | 'plumbing';
+export type Trade = 'framing' | 'electrical' | 'plumbing';
 
-export const TRADES: readonly Trade[] = ['electrical', 'plumbing'];
+/** Codebook order: framing goes up first, then the rough-ins. */
+export const TRADES: readonly Trade[] = ['framing', 'electrical', 'plumbing'];
 
 export const TRADE_NAMES: Record<Trade, string> = {
+  framing: 'Framing',
   electrical: 'Electrical',
   plumbing: 'Plumbing',
 };
+
+/** Violation id prefix per trade. */
+export const TRADE_PREFIX: Record<Trade, string> = { framing: 'F-', electrical: 'E-', plumbing: 'P-' };
 
 /** Which trade's violations apply to each fixture kind. */
 export const FIXTURE_TRADE: Record<FixtureKind, Trade> = {
@@ -21,10 +26,13 @@ export const FIXTURE_TRADE: Record<FixtureKind, Trade> = {
   sink: 'plumbing',
   toilet: 'plumbing',
   'water-heater': 'plumbing',
+  'stud-bay': 'framing',
+  header: 'framing',
+  joist: 'framing',
 };
 
 export interface Violation {
-  /** Stable id, prefixed `E-` (electrical) or `P-` (plumbing). */
+  /** Stable id, prefixed `F-` (framing), `E-` (electrical), or `P-` (plumbing). */
   id: string;
   trade: Trade;
   /** In-game section, e.g. "UIC 210.8". */
@@ -40,6 +48,81 @@ export interface Violation {
 }
 
 export const CODEBOOK: readonly Violation[] = [
+  // Framing
+  {
+    id: 'F-STUD-SPACING',
+    trade: 'framing',
+    section: 'UIC R602.3',
+    basedOn: 'IRC R602.3(5)',
+    title: 'Studs spaced over 16" on center',
+    description: 'Wall studs may be no more than 16" apart, center to center.',
+    detection: 'tape',
+    quip: 'Saved two studs. The drywall will sag in their memory.',
+  },
+  {
+    id: 'F-BORE-NOTCH',
+    trade: 'framing',
+    section: 'UIC R602.6',
+    basedOn: 'IRC R602.6',
+    title: 'Stud over-bored or over-notched',
+    description: 'A bored hole may be at most 60% of the stud depth, and a notch at most 25%.',
+    detection: 'tape',
+    quip: 'More hole than stud. It is load-bearing Swiss cheese.',
+  },
+  {
+    id: 'F-JOIST-CUT',
+    trade: 'framing',
+    section: 'UIC R502.8',
+    basedOn: 'IRC R502.8.1',
+    title: 'Joist notched or bored out of bounds',
+    description:
+      'Joist notches may be at most 1/6 of the depth and never in the middle third of the span. Holes may be at most ' +
+      '1/3 of the depth and no closer than 2" to the top or bottom edge.',
+    detection: 'tape',
+    quip: 'The bathtub upstairs is about to become a downstairs bathtub.',
+  },
+  {
+    id: 'F-HEADER',
+    trade: 'framing',
+    section: 'UIC R602.7',
+    basedOn: 'IRC Table R602.7(1), simplified',
+    title: 'Undersized header',
+    description:
+      'Headers must be deep enough for the opening: 2x6 up to 3 ft, 2x8 up to 5 ft, 2x10 up to 7 ft, 2x12 up to 9 ft.',
+    detection: 'tape',
+    quip: 'The window is about to learn what the roof weighs.',
+  },
+  {
+    id: 'F-NAIL-PLATE',
+    trade: 'framing',
+    section: 'UIC 300.4',
+    basedOn: 'NEC 300.4(A) / IRC P2603.2.1',
+    title: 'Missing nail plate',
+    description:
+      'A cable or pipe through a hole less than 1-1/4" from the stud face needs a steel nail plate over it.',
+    detection: 'visual',
+    quip: 'The first picture hook will find that cable. So will the paramedics.',
+  },
+  {
+    id: 'F-FIRE-BLOCK',
+    trade: 'framing',
+    section: 'UIC R302.11',
+    basedOn: 'IRC R302.11 / R602.8',
+    title: 'Missing fire blocking',
+    description: 'Concealed wall cavities must be blocked at the ceiling and soffit line so fire can\'t climb them.',
+    detection: 'flashlight',
+    quip: 'A chimney, but for house fires.',
+  },
+  {
+    id: 'F-WET-LUMBER',
+    trade: 'framing',
+    section: 'UIC R602.1',
+    basedOn: 'IRC R602.1 (S-DRY grade, 19% moisture)',
+    title: 'Wet lumber',
+    description: 'Framing must be at or below 19% moisture content before it is closed in.',
+    detection: 'moisture',
+    quip: 'Free mushroom farm included with every closet.',
+  },
   // Electrical
   {
     id: 'E-GFCI',

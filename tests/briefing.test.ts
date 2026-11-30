@@ -15,11 +15,12 @@ describe('buildBriefing', () => {
   });
 
   it('counts every item once, by room and trade, in level order', () => {
-    const sum = b.rooms.reduce((n, r) => n + r.counts.electrical + r.counts.plumbing, 0);
+    const sum = b.rooms.reduce((n, r) => n + r.counts.framing + r.counts.electrical + r.counts.plumbing, 0);
     expect(sum).toBe(elmStreet.inspectables.length);
     expect(b.total).toBe(elmStreet.inspectables.length);
     expect(b.rooms.map((r) => r.name)).toEqual(['Kitchen', 'Bathroom', 'Utility Room', 'Hall']);
     expect(b.rooms.find((r) => r.name === 'Hall')!.counts.plumbing).toBe(0);
+    expect(b.trades).toEqual(elmStreet.trades);
   });
 
   it('drops rooms with nothing to inspect and rejects items outside every room', () => {

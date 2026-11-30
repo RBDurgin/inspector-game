@@ -188,8 +188,8 @@ describe('junction box', () => {
 });
 
 describe('codebook coverage', () => {
-  it('every tool has a unique key 1–4', () => {
-    expect(TOOL_IDS.map((t) => TOOLS[t].key)).toEqual(['1', '2', '3', '4']);
+  it('every tool has a unique key 1–5', () => {
+    expect(TOOL_IDS.map((t) => TOOLS[t].key)).toEqual(['1', '2', '3', '4', '5']);
   });
 
   it('Elm Street candidate defects show up on the right tools', () => {

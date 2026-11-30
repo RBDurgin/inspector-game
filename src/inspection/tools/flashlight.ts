@@ -49,6 +49,16 @@ export const flashlight: Tool = {
         return reading('flashlight', 'Burner compartment: clean, steady blue flame');
       case 'toilet':
         return reading('flashlight', 'Behind the bowl: dust and one mystery sock');
+      case 'stud-bay':
+        return reading(
+          'flashlight',
+          state.props.fireBlock
+            ? 'Top of the cavities: solid blocking at the top plate and soffit line'
+            : 'Top of the cavities: open straight up past the top plate into the soffit',
+        );
+      case 'header':
+      case 'joist':
+        return notApplicable("It's open framing in broad daylight. Nothing is hiding from you.");
       default:
         return notApplicable("You'd have to pull the plate to see in there. Look at the plate itself.");
     }

@@ -121,6 +121,12 @@ export class Sfx {
         this.tone(t, 2400, 0.015, 'square', 0.1 * v);
         this.noiseBurst(t, 0.03, { type: 'highpass', freq: 4000, q: 0.7 }, 0.2 * v);
         break;
+      case 'tool-moisture':
+        // Pins into wood, then the meter's two-tone beep.
+        this.noiseBurst(t, 0.04, { type: 'bandpass', freq: 1200, q: 2 }, 0.3 * v);
+        this.tone(t + 0.12, 1760, 0.06, 'sine', 0.12 * v);
+        this.tone(t + 0.2, 2350, 0.08, 'sine', 0.12 * v);
+        break;
     }
   }
 

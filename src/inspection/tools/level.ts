@@ -20,6 +20,12 @@ export const level: Tool = {
         return reading('level', 'Tank: plumb');
       case 'panel':
         return reading('level', 'Panel cover: plumb');
+      case 'stud-bay':
+        return reading('level', 'Studs: plumb');
+      case 'header':
+        return reading('level', 'Header: level');
+      case 'joist':
+        return reading('level', 'Joist: level end to end');
       default:
         return notApplicable('A level on a wall plate? Nothing here can slope.');
     }

@@ -74,6 +74,7 @@ canvas { display: block; }
 }
 .trade-electrical { background: #c07a12; }
 .trade-plumbing { background: #2f6f9f; }
+.trade-framing { background: #7a5a2e; }
 .clipboard-status { margin: 0.3rem 0 0.6rem; font-size: 0.9rem; color: #5a5650; }
 .clipboard h3 {
   margin: 0 0 0.25rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #7a746a;
@@ -176,6 +177,7 @@ canvas { display: block; }
 .briefing-rooms th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: #7a746a; }
 .briefing-rooms .trade-col { text-align: center; width: 7rem; }
 .trade-text-electrical { color: #c07a12 !important; } .trade-text-plumbing { color: #2f6f9f !important; }
+.trade-text-framing { color: #7a5a2e !important; }
 .briefing-total td { font-weight: 600; border-bottom: none; }
 .briefing-note {
   margin: 0 0 0.7rem; padding: 0.4rem 0.7rem; border-left: 4px solid #c8bfa8;

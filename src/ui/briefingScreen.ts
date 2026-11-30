@@ -1,5 +1,5 @@
 // The work order: address, permit, scope, what's in each room, the contractor's note, and how scoring works.
-import { TRADE_NAMES, TRADES } from '../data/codebook';
+import { TRADE_NAMES } from '../data/codebook';
 import type { Briefing } from '../inspection/briefing';
 
 export interface BriefingRequest {
@@ -65,16 +65,16 @@ export class BriefingScreen {
     const table = document.createElement('table');
     table.className = 'briefing-rooms';
     const hr = document.createElement('tr');
-    hr.append(el('th', '', 'Room'), ...TRADES.map((t) => el('th', `trade-col trade-text-${t}`, TRADE_NAMES[t])));
+    hr.append(el('th', '', 'Room'), ...b.trades.map((t) => el('th', `trade-col trade-text-${t}`, TRADE_NAMES[t])));
     table.append(hr);
     for (const r of b.rooms) {
       const tr = document.createElement('tr');
-      tr.append(el('td', '', r.name), ...TRADES.map((t) => el('td', 'trade-col', String(r.counts[t] || '·'))));
+      tr.append(el('td', '', r.name), ...b.trades.map((t) => el('td', 'trade-col', String(r.counts[t] || '·'))));
       table.append(tr);
     }
     const total = document.createElement('tr');
     total.className = 'briefing-total';
-    total.append(el('td', '', `${b.total} items`), el('td', 'trade-col', ''), el('td', 'trade-col', ''));
+    total.append(el('td', '', `${b.total} items`), ...b.trades.map(() => el('td', 'trade-col', '')));
     table.append(total);
 
     const note = el('blockquote', 'briefing-note', `“${b.contractorNote}”`);

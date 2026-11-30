@@ -105,9 +105,11 @@ describe('Elm Street level', () => {
     expect(level.inspectables.some((d) => d.fixture === 'junction-box')).toBe(true);
   });
 
-  it('can seed every codebook violation', () => {
+  it("can seed every codebook violation of the site's trades", () => {
     const seeded = new Set(level.inspectables.flatMap((d) => (d.candidateDefects ?? []).map((c) => c.violation)));
-    const missing = CODEBOOK.map((v) => v.id).filter((id) => !seeded.has(id));
+    const missing = CODEBOOK.filter((v) => level.trades.includes(v.trade))
+      .map((v) => v.id)
+      .filter((id) => !seeded.has(id));
     expect(missing).toEqual([]);
   });
 

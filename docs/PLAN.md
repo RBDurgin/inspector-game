@@ -245,7 +245,36 @@ derived from props and layout. One commit per milestone.
    per rotation, `placeLevel` purity, the shifted hitbox and tape reading, every Elm Street candidate producing
    exactly its violation and nothing on other items (on the placed level), shifted fixtures staying in their room,
    on their wall, and clear of walls and fixtures, `?site=` parsing and round-trips, and the registry.
-10. **M9 Framing trade**: `F-` codebook entries, `stud-bay` / `header` / `joist` fixtures, moisture meter (key 5).
+10. **M9 Framing trade** ✅: `F-` codebook entries, `stud-bay` / `header` / `joist` fixtures, moisture meter (key 5).
+   Done. `Trade` adds `'framing'`; `TRADES` is in codebook order (framing, electrical, plumbing) and `TRADE_PREFIX`
+   maps each trade to its id prefix. Seven violations: `F-STUD-SPACING` (tape, > 16" o.c.), `F-BORE-NOTCH` (tape, a
+   bore > 60% or a notch > 25% of the stud depth), `F-JOIST-CUT` (tape: a notch > 1/6 of the depth or in the middle
+   third of the span, a hole > 1/3 of the depth or < 2" from an edge), `F-HEADER` (tape, the simplified span table in
+   `truth.ts` `HEADER_TABLE`: 2x6 ≤ 3 ft, 2x8 ≤ 5 ft, 2x10 ≤ 7 ft, 2x12 ≤ 9 ft, wider always fails), `F-NAIL-PLATE`
+   (visual: a hole edge < 1-1/4" from either stud face with no plate), `F-FIRE-BLOCK` (flashlight), and
+   `F-WET-LUMBER` (moisture > 19%, read by the new **moisture meter**, key 5). The nail plate rule uses NEC 300.4 /
+   IRC P2603.2.1, and fire blocking uses R302.11 / R602.8 (the v2 plan's R602.8 for nail plates was a mix-up).
+   **Props** (all with compliant defaults): `stud-bay` (a 4 ft × 8 ft run of studs) has `spacingIn`, `studDepthIn`,
+   `holeDiaIn` / `holeOffsetIn` (the cable run; offset from the centerline toward a face), `notchDepthIn`, `nailPlate`,
+   `fireBlock`, and `moisturePct`. `header` has `spanIn` (the rough opening), `depthIn`, and `moisturePct`. `joist` has
+   `spanIn`, `depthIn`, a notch (`notchDepthIn`, `notchAtIn` from the left support), a hole (`holeDiaIn`,
+   `holeOffsetIn`, `holeAtIn`), and `moisturePct`. **Sizing:** framing members size themselves from props.
+   `specs.ts` `stateSize(state)` is used by the meshes and `fixtureSize(def)` (base props) by the hitboxes and
+   colliders. These agree because `SIZE_PROPS` (`studDepthIn`, header `spanIn`, joist `spanIn`/`depthIn`) are never
+   overridden by a candidate; a test checks this on every site. The header box is always 12" tall (a 2x12 plus
+   cripples), so a seeded shallow header keeps its hitbox. The header's `pos` is the top of the opening, and its
+   width adds a 1-1/2" jack stud on each side. **Tools:** the tape reads stud spacing, stud depth (with the nominal
+   size, from `tools/lumber.ts`), the hole's size and distance to the face, notch depths, the header's opening and
+   depth, and the joist's depth, span, and cut positions. The flashlight checks the fire blocking. The level reads
+   plumb/level. The tester refuses framing, and the moisture meter refuses everything else. The by-eye lines show
+   the cable run, whether it has nail plates, and whether the holes sit near the face. `world/fixtures/framing.ts`
+   builds the meshes from props: studs at their real spacing (`studCenters`), dark bored holes and the cable, nail
+   plates, a notched middle stud, fire blocking, cripples over the header, and a notched or bored joist. Wet lumber
+   looks normal, so only the meter finds it. The briefing's room table now shows only the site's `trades` (Elm Street
+   still has two columns). The moisture meter has a placeholder pin-and-beep sound, which M13 replaces. **No site
+   uses framing yet:** `tests/framing.test.ts` holds a small test room and an example candidate catalog that covers
+   every `F-` violation, each causing exactly its own violation. These candidates are the templates for Maple Court
+   in M10. Elm Street's "seed every violation" test now covers only the site's own trades.
 11. **M10 Maple Court**: a rough-in site across all three trades; shared `tests/levelChecks.ts` run on every site.
 12. **M11 Contractor NPC, dialogue, bribes**: pure `src/dialogue/`, a `dialogue` game state, seeded bribe offers.
 13. **M12 Career mode**: pure `src/career/` (profile, jobs, progress), localStorage, a desk screen.

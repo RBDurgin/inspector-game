@@ -59,7 +59,17 @@ export interface BriefingDef {
   contractorNote: string;
 }
 
-export type FixtureKind = 'outlet' | 'switch' | 'junction-box' | 'panel' | 'sink' | 'toilet' | 'water-heater';
+export type FixtureKind =
+  | 'outlet'
+  | 'switch'
+  | 'junction-box'
+  | 'panel'
+  | 'sink'
+  | 'toilet'
+  | 'water-heater'
+  | 'stud-bay'
+  | 'header'
+  | 'joist';
 
 /**
  * Something the player can inspect. `pos` is the back-center of the fixture's footprint at its base: the back
