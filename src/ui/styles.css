@@ -256,3 +256,14 @@ canvas { display: block; }
 .title-start:hover, .title-roll:hover, .title-sound:hover { filter: brightness(1.08); }
 .title-controls { margin: 0 0 auto; color: #b8c8d8; font-size: 0.9rem; line-height: 2; }
 .title-controls kbd { background: #2a2e33; color: #f4f1ea; border-color: #6a6660; }
+
+/* Contractor dialogue */
+.dialogue { border-top-color: #3b4a63; }
+.dialogue-company { background: #3b4a63; }
+.dialogue-line { margin: 0.6rem 0 0.8rem; font-size: 1.02rem; line-height: 1.45; font-style: italic; }
+.dialogue .option { cursor: pointer; }
+.submit-buttons button:disabled { opacity: 0.4; cursor: not-allowed; filter: none; }
+.report-bribe { margin: -0.4rem 0 0.8rem; padding: 0.4rem 0.6rem; border-radius: 6px; font-size: 0.9rem; }
+.report-bribe.taken { background: #f6d2c8; color: #7a2716; }
+.report-bribe.declined { background: #d7ecd9; color: #1f5a2e; }
+.report-excuse { margin-top: 0.15rem; font-size: 0.85rem; color: #3b4a63; }

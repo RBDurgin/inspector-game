@@ -1,6 +1,8 @@
 import { TOOLS } from '../inspection/tools';
 import { TOOL_IDS, type ToolId } from '../inspection/tools/types';
 
+const INSPECT = { key: 'E', verb: 'Inspect' } as const;
+
 /** In-play HUD: reticle, "E to inspect" prompt with the item's tag, tool belt, tag counter, and a toast line. */
 export class Hud {
   private readonly el: HTMLDivElement;
@@ -42,16 +44,21 @@ export class Hud {
 
   /**
    * Shows the prompt for the hovered item (with its tag, and a click hint for the equipped tool), or clears it
-   * when `name` is null.
+   * when `name` is null. `action` is the key and verb, "E Inspect" by default ("T Talk to" for the contractor).
    */
-  setTarget(name: string | null, tag: string | null = null, toolName: string | null = null): void {
+  setTarget(
+    name: string | null,
+    tag: string | null = null,
+    toolName: string | null = null,
+    action: { key: string; verb: string } = INSPECT,
+  ): void {
     this.reticle.classList.toggle('active', name !== null);
-    const text = name === null ? '' : `${name}\u0000${tag ?? ''}\u0000${toolName ?? ''}`;
+    const text = name === null ? '' : [name, tag ?? '', toolName ?? '', action.key, action.verb].join('|');
     if (text === this.promptText) return;
     this.promptText = text;
     this.prompt.replaceChildren();
     if (name === null) return;
-    this.prompt.append(kbd('E'), ` Inspect ${name}`);
+    this.prompt.append(kbd(action.key), ` ${action.verb} ${name}`);
     if (toolName !== null) {
       const hint = document.createElement('span');
       hint.className = 'prompt-tool';

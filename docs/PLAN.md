@@ -301,7 +301,43 @@ derived from props and layout. One commit per milestone.
    keeps only Elm Street specifics; `tests/maple-court.test.ts` checks the trade mix, the crouch-only crawlspace and
    hatch, and aiming at a joist from below; `tests/openWalls.test.ts` covers stud lines (never over 16"), members
    inside their wall boxes and clear of the covers, sheathing sides, and the low-ceiling boxes.
-12. **M11 Contractor NPC, dialogue, bribes**: pure `src/dialogue/`, a `dialogue` game state, seeded bribe offers.
+12. **M11 Contractor NPC, dialogue, bribes** ✅: pure `src/dialogue/`, a `dialogue` game state, seeded bribe offers.
+   Done. **Engine** (`dialogue/types.ts`, `dialogue/engine.ts`): a `DialogueTree` has ordered `entry` rules (the first
+   whose conditions hold opens the talk; the last must be unconditional) and nodes with a line (`{name}`, `{company}`,
+   `{deflect}`, `{amount}` placeholders) and choices (`next: null` ends the talk). Conditions: `flag`,
+   `house-defective`, `progress` (fraction tagged), `bribe-ready`, `not`. Effects set or clear flags, which the Game
+   keeps across conversations (`FLAGS`: `met`, `bribe-offered`, `bribe-accepted`, `bribe-declined`,
+   `bribe-returned`). `start` / `view` / `choose` are pure; `view` lists only the choices whose conditions hold, and
+   `choose` takes that list's index. `validateTree` rejects dangling links, unreachable nodes, nodes with no
+   unconditional choice, unknown placeholders, and any node that can't reach an ending through unconditional choices,
+   so no conversation can strand the player. **Decision:** the "verdict chosen" condition was dropped; you can't talk
+   after submitting. **Rolls** (`dialogue/rolls.ts`, each on its own `streamSeed(seed, salt)` stream so the defect
+   roll is unchanged): `rollBribe(seed, defects, greed)`, with chance `bribeChance` = 0.15 + 0.1/defect (4% on a clean
+   house, so an envelope isn't proof), capped at 0.8 and scaled by the contractor's `greed`. The amount is
+   $200 + $100/defect × 0.8–1.4, rounded to $50, and it's offered once 40–70% of the items are tagged.
+   `rollDeflection` picks the item behind "don't bother with the …": a real defect with chance `honesty`, otherwise
+   a compliant item they're proud of. **Contractors** (`data/contractors.ts`): Gary (Elm Street; greed 1.2, honesty
+   0.7) and Dale (Maple Court; 0.8, 0.55), each with a look, their own lines in the shared `contractorTree` (greet → ask
+   / chat / leave; deflection; "again" and "late" re-greetings; the bribe; and, while you hold the envelope, an option
+   to hand it back), and an excuse for every violation of their site's trades. **World:** `LevelDef.contractor: {
+   pos, rotY }`; the pure `world/npc.ts` gives a 0.5 m square, 1.8 m tall box (a movement collider in `buildLevel`,
+   and an aim target `@contractor` with a 5 cm pad). `world/npcMesh.ts` is a blocky figure in a hard hat and hi-vis
+   vest that turns to face you when you talk. `Interaction.update` now returns a `Hover` (`item` | `npc` | null).
+   **Play:** aiming at the contractor shows "T Talk to Gary". T (or E) opens `ui/dialoguePanel.ts` (game state
+   `dialogue`; 1–9 reply, Esc or T walks away and keeps whatever the talk changed). Pointing a tool at the contractor
+   gets a complaint. When tagging crosses the bribe threshold, a toast says the contractor "waves you over". Taking the
+   envelope means the submit dialog disables FAIL (with a note) until you hand it back. **Scoring:**
+   `scoreReport(..., bribe)` takes `{ amount, accepted } | null` (null if never offered); a kept envelope costs
+   `POINTS.bribeTaken` (−250) on top of the verdict, `max` is unchanged, and a kept envelope with FAIL throws. The
+   report shows the envelope (kept or turned down) and the contractor's excuse under each defect you caught (correct
+   or wrong-cite). `?debug=1` adds the bribe roll and the deflection target to the truth box, and `window.game`
+   exposes `bribe` and `dialogueFlags`. Career effects of bribes are M12; voice blips and a cash-register sound are
+   M13. **Tests:** the engine (conditions, effects, filtering, ending, validation errors), both contractors' trees
+   valid and their excuses complete, the shared conversation (deflection, late bribe, take / return / decline, never
+   offered twice), the bribe roll (deterministic, likelier with more defects, sane amount and timing), the
+   deflection roll, bribe scoring, and a new shared level check: the contractor stands in a room, clear of walls and
+   fixtures, and can be aimed at from a reachable standing spot. Their collider is part of every reachability and
+   aiming check.
 13. **M12 Career mode**: pure `src/career/` (profile, jobs, progress), localStorage, a desk screen.
 14. **M13 Polish + balance**: sounds, Maple Court tuning, per-site seed checks, trade colors, a "v3 later" list.
 

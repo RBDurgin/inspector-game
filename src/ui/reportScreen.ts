@@ -9,6 +9,8 @@ export interface ReportRequest {
   names: ReadonlyMap<string, string>;
   seed: number;
   difficulty: Difficulty;
+  /** The site's contractor: their name, and their excuse for a violation. */
+  contractor: { name: string; excuse: (violationId: string) => string };
   onReplay: () => void;
   onNew: () => void;
   onTitle: () => void;
@@ -45,6 +47,20 @@ function verdictLine(s: ReportScore): string {
     : 'You failed a code-compliant house. The contractor is calling their lawyer.';
 }
 
+/** The violation to make the contractor answer for: the one you cited if it was real, else the first. */
+function caughtViolation(r: ItemResult): string | null {
+  if (r.outcome !== 'correct' && r.outcome !== 'wrong-cite') return null;
+  const cited = r.tag?.kind === 'violation' ? r.tag.violationId : undefined;
+  return cited && r.violations.includes(cited) ? cited : (r.violations[0] ?? null);
+}
+
+function bribeLine(s: ReportScore, from: string): HTMLElement | null {
+  if (!s.bribe) return null;
+  return s.bribe.accepted
+    ? el('p', 'report-bribe taken', `You kept a $${s.bribe.amount} envelope from ${from}. (${signed(s.bribePoints)})`)
+    : el('p', 'report-bribe declined', `You turned down a $${s.bribe.amount} envelope from ${from}. Clean hands.`);
+}
+
 const signed = (n: number): string => (n > 0 ? `+${n}` : String(n));
 
 export class ReportScreen {
@@ -74,6 +90,8 @@ export class ReportScreen {
       el('span', `report-verdict ${s.verdict === s.correctVerdict ? 'good' : 'bad'}`, ` ${verdictLine(s)} (${signed(s.verdictPoints)})`),
     );
 
+    const bribe = bribeLine(s, req.contractor.name);
+
     const list = el('ol', 'report-items');
     for (const r of s.items) {
       const li = el('li', `report-item outcome-${r.outcome}`);
@@ -92,6 +110,8 @@ export class ReportScreen {
       li.append(el('div', 'option-desc', `You: ${tagLabel(r.tag)} · Truth: ${truth}`));
       const quip = quipFor(r);
       if (quip) li.append(el('div', 'report-quip', `“${quip}”`));
+      const caught = caughtViolation(r);
+      if (caught) li.append(el('div', 'report-excuse', `${req.contractor.name}: “${req.contractor.excuse(caught)}”`));
       list.append(li);
     }
 
@@ -104,7 +124,7 @@ export class ReportScreen {
     title.addEventListener('click', req.onTitle);
     buttons.append(title, replay, next);
 
-    sheet.append(head, summary, list, buttons);
+    sheet.append(head, summary, ...(bribe ? [bribe] : []), list, buttons);
     this.el.replaceChildren(sheet);
     this.el.hidden = false;
   }

@@ -8,4 +8,6 @@ export const TEST_SITE = {
   briefing: TEST_BRIEFING,
   blurb: 'Test.',
   trades: ['electrical', 'plumbing'],
-} as const satisfies Pick<LevelDef, 'briefing' | 'blurb' | 'trades'>;
+  // Far off in a corner; the tiny test levels never build colliders for it.
+  contractor: { pos: { x: -50, z: -50 }, rotY: 0 },
+} as const satisfies Pick<LevelDef, 'briefing' | 'blurb' | 'trades' | 'contractor'>;

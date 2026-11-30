@@ -12,6 +12,8 @@ import { facing, roomOf } from '../src/inspection/tools/layout';
 import { placeLevel } from '../src/inspection/placement';
 import { violationsOf } from '../src/inspection/truth';
 import { buildBriefing } from '../src/inspection/briefing';
+import { NPC_SIZE, NPC_TARGET_ID, npcBox, npcHitbox } from '../src/world/npc';
+import { contractorFor } from '../src/data/contractors';
 
 const EPS = 1e-6;
 const STEP = 0.1;
@@ -30,11 +32,19 @@ const body = (crouched: boolean): Body => ({
 const inRoom = (r: RoomDef, p: Vec2, grow = 0): boolean =>
   p.x > r.min.x - grow && p.x < r.max.x + grow && p.z > r.min.z - grow && p.z < r.max.z + grow;
 
-/** Colliders, occluders, and aim targets the way `buildLevel` makes them (unplaced, base props). */
+/** Colliders, occluders, and aim targets the way `buildLevel` and the Game make them (unplaced, base props). */
 export function levelGeometry(level: LevelDef) {
   const walls = level.walls.flatMap((w) => wallBoxes(w, { height: level.wallHeight, thickness: level.wallThickness }));
-  const colliders = [...walls, ...lowCeilingBoxes(level), ...fixtureColliders(level.inspectables)];
-  const targets = level.inspectables.map((d) => ({ id: d.id, box: fixtureHitbox(d) }));
+  const colliders = [
+    ...walls,
+    ...lowCeilingBoxes(level),
+    ...fixtureColliders(level.inspectables),
+    npcBox(level.contractor),
+  ];
+  const targets = [
+    ...level.inspectables.map((d) => ({ id: d.id, box: fixtureHitbox(d) })),
+    { id: NPC_TARGET_ID, box: npcHitbox(level.contractor) },
+  ];
   return { walls, colliders, targets };
 }
 
@@ -183,6 +193,28 @@ export function levelChecks(level: LevelDef): void {
         );
         expect(ok, `${def.id} cannot be aimed at`).toBe(true);
       }
+    });
+
+    it('has a contractor standing in a room, clear of walls and fixtures, who can be talked to', () => {
+      const c = contractorFor(level.id);
+      expect(c, 'no contractor in data/contractors.ts').toBeDefined();
+      expect(c!.company).toBe(level.briefing.contractor);
+      const box = npcBox(level.contractor);
+      const room = level.rooms.find((r) => inRoom(r, level.contractor.pos));
+      expect(room, 'the contractor is not inside a room').toBeDefined();
+      expect(room!.ceilingHeight ?? level.wallHeight).toBeGreaterThanOrEqual(NPC_SIZE.h);
+      for (const w of walls) expect(overlaps(box, w), 'the contractor stands in a wall').toBe(false);
+      for (const d of level.inspectables) expect(overlaps(box, fixtureBox(d)), `the contractor is on ${d.id}`).toBe(false);
+      const eye = PLAYER.standHeight - PLAYER.eyeOffset;
+      const chest = { x: level.contractor.pos.x, y: 1.3, z: level.contractor.pos.z };
+      const talkable = cells().stand.some(({ x, z }) => {
+        const to = { x: chest.x - x, y: chest.y - eye, z: chest.z - z };
+        const len = Math.hypot(to.x, to.y, to.z);
+        if (len > REACH) return false;
+        const dir = { x: to.x / len, y: to.y / len, z: to.z / len };
+        return pickTarget({ x, y: eye, z }, dir, targets, walls)?.id === NPC_TARGET_ID;
+      });
+      expect(talkable).toBe(true);
     });
 
     it("the briefing counts every item once, under the site's trades", () => {

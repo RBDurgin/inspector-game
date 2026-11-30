@@ -317,4 +317,6 @@ export const mapleCourt: LevelDef = {
       'Lumber got a little rained on last week but it dried out fine, mostly. Crawlspace hatch is off the great ' +
       "room, mind your head. Drywall crew shows up Monday, so let's keep this quick. Dale",
   },
+  // Dale stands in the great room, facing the garage door.
+  contractor: { pos: { x: 10.6, z: 4.2 }, rotY: -90 },
 };

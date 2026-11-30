@@ -25,16 +25,33 @@ import { BriefingScreen } from '../ui/briefingScreen';
 import { buildBriefing, type Briefing } from '../inspection/briefing';
 import type { Sfx } from '../audio/Sfx';
 import { StepCadence } from '../audio/footsteps';
+import { contractorFor, excuseFor, type Contractor } from '../data/contractors';
+import { bribeReady, choose, start, view } from '../dialogue/engine';
+import { FLAGS, type BribeOffer, type DialogueContext, type DialogueState } from '../dialogue/types';
+import { rollBribe, rollDeflection } from '../dialogue/rolls';
+import { DialoguePanel } from '../ui/dialoguePanel';
+import { NpcFigure } from '../world/npcMesh';
+import { npcHitbox, yawToward } from '../world/npc';
 
 /**
  * Title → Briefing → Inspecting → Report. The title screen runs before the Game exists (see main.ts); `begin()`
- * leaves the `title` state for the work order. While inspecting, the clipboard panel, the submit dialog, the briefing
- * (B reopens it), and the pause screen all release the pointer.
+ * leaves the `title` state for the work order. While inspecting, the clipboard panel, a conversation with the
+ * contractor (T), the submit dialog, the briefing (B reopens it), and the pause screen all release the pointer.
  */
-export type GameState = 'title' | 'briefing' | 'inspecting' | 'clipboard' | 'submit' | 'paused' | 'report';
+export type GameState =
+  | 'title'
+  | 'briefing'
+  | 'inspecting'
+  | 'clipboard'
+  | 'dialogue'
+  | 'submit'
+  | 'paused'
+  | 'report';
 
 /** States that release the pointer on purpose, so losing the lock doesn't pause. */
-const UNLOCKED_STATES: ReadonlySet<GameState> = new Set(['briefing', 'clipboard', 'submit', 'report']);
+const UNLOCKED_STATES: ReadonlySet<GameState> = new Set(['briefing', 'clipboard', 'dialogue', 'submit', 'report']);
+
+const TALK = { key: 'T', verb: 'Talk to' } as const;
 
 export interface GameOptions {
   debug?: boolean;
@@ -76,6 +93,19 @@ export class Game {
   readonly truth: ItemTruth[];
   /** The level with items at their seeded positions; tools measure this one. */
   private readonly placed: LevelDef;
+  private readonly contractor: Contractor;
+  private readonly npc: NpcFigure;
+  private readonly dialoguePanel: DialoguePanel;
+  /** The seeded bribe; null when the contractor plays it straight this run. */
+  readonly bribe: BribeOffer | null;
+  /** The item the contractor steers you away from. */
+  private readonly deflectName: string;
+  /** Dialogue flags; they outlive each conversation (see `FLAGS`). */
+  private flags: ReadonlySet<string> = new Set();
+  /** The conversation in progress, if any. */
+  private talk: DialogueState | null = null;
+  /** The "waves you over" toast has been shown. */
+  private nudged = false;
   private result: ReportScore | null = null;
   private readonly timer = new THREE.Timer();
   private readonly steps = new StepCadence();
@@ -116,11 +146,26 @@ export class Game {
     this.truth = built.inspectables.map((i) => ({ id: i.id, violations: violationsOf(built.level, i.def, i.state) }));
     this.scene.add(built.root);
 
+    const contractor = contractorFor(level.id);
+    if (!contractor) throw new Error(`no contractor for site "${level.id}"`);
+    this.contractor = contractor;
+    const defective = new Set(this.truth.filter((t) => t.violations.length > 0).map((t) => t.id));
+    this.bribe = rollBribe(opts.seed, defective.size, contractor.greed);
+    const deflectId = rollDeflection(opts.seed, this.truth.map((t) => t.id), defective, contractor.honesty);
+    const deflect = built.inspectables.find((i) => i.id === deflectId)?.def.name ?? 'paperwork';
+    this.deflectName = deflect.charAt(0).toLowerCase() + deflect.slice(1);
+    this.npc = new NpcFigure(contractor.look, level.contractor);
+    this.scene.add(this.npc.object);
+
     this.player = new FirstPersonController(this.camera, document.body, this.input, built.colliders, level.spawn);
-    this.interaction = new Interaction(built.inspectables, built.walls);
+    this.interaction = new Interaction(built.inspectables, built.walls, {
+      box: npcHitbox(level.contractor),
+      figure: this.npc,
+    });
     this.hud = new Hud(container);
     this.clipboard = new Clipboard(built.inspectables.map((i) => ({ id: i.id, trade: FIXTURE_TRADE[i.def.fixture] })));
     this.clipboardPanel = new ClipboardPanel(container);
+    this.dialoguePanel = new DialoguePanel(container);
     this.submitDialog = new SubmitDialog(container);
     this.reportScreen = new ReportScreen(container);
     this.briefing = buildBriefing(level, opts.seed, opts.difficulty);
@@ -167,6 +212,11 @@ export class Game {
     return this.clipboard;
   }
 
+  /** Dialogue flags so far (exposed for debugging). */
+  get dialogueFlags(): ReadonlySet<string> {
+    return this.flags;
+  }
+
   /** Tool readings taken so far (exposed for debugging). */
   get toolReadings(): ReadingLog {
     return this.readings;
@@ -195,17 +245,29 @@ export class Game {
 
   private updateInteraction(): void {
     this.updateToolSelection();
-    const target = this.interaction.update(this.camera);
-    const tag = target ? this.clipboard.get(target.id) : undefined;
-    this.hud.setTarget(target?.def.name ?? null, tag ? tagLabel(tag) : null, this.tool ? TOOLS[this.tool].name : null);
+    const hover = this.interaction.update(this.camera);
+    const target = hover?.kind === 'item' ? hover.item : null;
+    const toolName = this.tool ? TOOLS[this.tool].name : null;
+    if (hover?.kind === 'npc') {
+      this.hud.setTarget(this.contractor.name, null, null, TALK);
+    } else {
+      const tag = target ? this.clipboard.get(target.id) : undefined;
+      this.hud.setTarget(target?.def.name ?? null, tag ? tagLabel(tag) : null, toolName);
+    }
     // Always consume presses so one aimed at nothing doesn't fire later on the next hover.
     const use = this.input.consumePress('Mouse0');
     const inspect = this.input.consumePress('KeyE');
+    const talk = this.input.consumePress('KeyT');
     const submit = this.input.consumePress('KeyR');
     const brief = this.input.consumePress('KeyB');
     if (this.input.consumePress('KeyM')) this.toggleSound();
-    if (use && this.tool) this.useToolOn(this.tool, target);
-    if (inspect && target) this.openClipboard(target);
+    if (use && this.tool) {
+      if (hover?.kind === 'npc') this.useToolOnContractor(this.tool);
+      else this.useToolOn(this.tool, target);
+    }
+    if (hover?.kind === 'npc' && (talk || inspect)) this.openDialogue();
+    else if (inspect && target) this.openClipboard(target);
+    else if (talk) this.hud.toast(`Walk up to ${this.contractor.name} and aim at them to talk.`);
     else if (submit) this.openSubmit();
     else if (brief) this.openBriefing();
   }
@@ -253,6 +315,72 @@ export class Game {
     this.hud.toastReading(`${name} · ${target.def.name}`, result.reading.lines);
   }
 
+  private useToolOnContractor(tool: ToolId): void {
+    if (tool === 'flashlight') return this.opts.sfx.play('tool-flashlight');
+    this.opts.sfx.play('nope');
+    this.hud.toast(`${this.contractor.name}: “Do NOT point that at me.”`);
+  }
+
+  private dialogueContext(): DialogueContext {
+    const s = this.clipboard.summary();
+    return {
+      defectCount: this.truth.filter((t) => t.violations.length > 0).length,
+      tagged: s.tagged,
+      total: s.total,
+      bribe: this.bribe,
+      vars: {
+        name: this.contractor.name,
+        company: this.contractor.company,
+        deflect: this.deflectName,
+        amount: `$${this.bribe?.amount ?? 0}`,
+      },
+    };
+  }
+
+  private openDialogue(): void {
+    this.state = 'dialogue';
+    this.hud.setTarget(null);
+    this.player.controls.unlock();
+    this.opts.sfx.play('click');
+    // The contractor turns to face you.
+    this.npc.setYaw(yawToward(this.level.contractor.pos, { x: this.camera.position.x, z: this.camera.position.z }));
+    const ctx = this.dialogueContext();
+    this.talk = start(this.contractor.tree, ctx, this.flags);
+    this.dialoguePanel.open({
+      speaker: this.contractor.name,
+      company: this.contractor.company,
+      view: view(this.contractor.tree, this.talk, ctx)!,
+      onChoose: (i) => this.reply(i),
+      onClose: () => this.closeDialogue(),
+    });
+  }
+
+  private reply(index: number): void {
+    if (!this.talk) return;
+    const ctx = this.dialogueContext();
+    this.talk = choose(this.contractor.tree, this.talk, ctx, index);
+    this.opts.sfx.play('click');
+    const next = view(this.contractor.tree, this.talk, ctx);
+    if (next) this.dialoguePanel.show(next);
+    else this.dialoguePanel.close();
+  }
+
+  /** Keeps what the conversation changed (walking away with Esc keeps it too). */
+  private closeDialogue(): void {
+    const before = this.flags;
+    if (this.talk) this.flags = this.talk.flags;
+    this.talk = null;
+    const had = before.has(FLAGS.bribeAccepted);
+    const has = this.flags.has(FLAGS.bribeAccepted);
+    if (!had && has) {
+      this.opts.sfx.play('paper');
+      this.hud.toast(`You pocketed $${this.bribe?.amount ?? 0}. The report has to say PASS now.`, 3500);
+    } else if (had && !has) {
+      this.hud.toast('You handed the envelope back.');
+    }
+    this.resumeInspecting();
+  }
+
   private openClipboard(target: Inspectable): void {
     this.state = 'clipboard';
     this.hud.setTarget(null);
@@ -281,6 +409,12 @@ export class Game {
   private closeClipboard(): void {
     this.updateProgress();
     this.resumeInspecting();
+    // Late in the run, a contractor with an envelope makes their move.
+    const s = this.clipboard.summary();
+    if (!this.nudged && bribeReady(this.bribe, this.flags, s.tagged, s.total)) {
+      this.nudged = true;
+      this.hud.toast(`${this.contractor.name} waves you over. (T to talk)`, 3500);
+    }
   }
 
   /** Before the run, the work order leads into the inspection; mid-run (B), it's a reference. */
@@ -309,6 +443,10 @@ export class Game {
       tagged: s.tagged,
       total: s.total,
       cited: s.cited,
+      bribe:
+        this.bribe && this.flags.has(FLAGS.bribeAccepted)
+          ? { amount: this.bribe.amount, from: this.contractor.name }
+          : null,
       onVerdict: (v) => this.submitReport(v),
       onCancel: () => this.resumeInspecting(),
     });
@@ -317,8 +455,13 @@ export class Game {
   /** Locks the clipboard, scores it against the truth, and shows the report. Public for debug scripts. */
   submitReport(verdict: Verdict): ReportScore {
     if (this.result) return this.result;
+    const bribe =
+      this.bribe && this.flags.has(FLAGS.bribeOffered)
+        ? { amount: this.bribe.amount, accepted: this.flags.has(FLAGS.bribeAccepted) }
+        : null;
+    // Scores first: it refuses a FAIL while the envelope is kept, before anything is locked.
+    this.result = scoreReport(this.truth, new Map(this.clipboard.entries()), verdict, bribe);
     this.clipboard.lock();
-    this.result = scoreReport(this.truth, new Map(this.clipboard.entries()), verdict);
     this.state = 'report';
     this.setTool(null);
     this.interaction.clear();
@@ -333,6 +476,7 @@ export class Game {
       names: new Map(this.inspectables.map((i) => [i.id, i.def.name])),
       seed: this.opts.seed,
       difficulty: this.opts.difficulty,
+      contractor: { name: this.contractor.name, excuse: (v) => excuseFor(this.contractor, v) },
       onReplay: () => this.opts.onRestart(this.opts.seed),
       onNew: () => this.opts.onRestart(null),
       onTitle: () => this.opts.onTitle(),
@@ -345,7 +489,11 @@ export class Game {
     const lines = this.truth
       .filter((t) => t.violations.length > 0)
       .map((t) => `${names.get(t.id) ?? t.id}: ${t.violations.join(', ')}`);
-    return lines.length ? lines : ['(clean house)'];
+    if (!lines.length) lines.push('(clean house)');
+    const b = this.bribe;
+    lines.push(b ? `Bribe: $${b.amount} at ${Math.round(b.atProgress * 100)}% tagged` : 'Bribe: none');
+    lines.push(`Deflects from: ${this.deflectName}`);
+    return lines;
   }
 
   private resumeInspecting(): void {

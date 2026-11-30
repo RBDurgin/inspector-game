@@ -260,4 +260,6 @@ export const elmStreet: LevelDef = {
       "Everything's to code, I promise. The guy who did the panel was my nephew, but he watched a lot of videos. " +
       'Gary',
   },
+  // Gary waits in the kitchen, by the west wall, facing the doorway.
+  contractor: { pos: { x: 1.0, z: 3.6 }, rotY: 45 },
 };

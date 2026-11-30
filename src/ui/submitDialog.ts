@@ -5,6 +5,8 @@ export interface SubmitRequest {
   tagged: number;
   total: number;
   cited: number;
+  /** A bribe the inspector is holding: FAIL is off the table until they hand it back. */
+  bribe: { amount: number; from: string } | null;
   onVerdict: (v: Verdict) => void;
   /** Called when the dialog closes without a verdict. */
   onCancel: () => void;
@@ -63,6 +65,7 @@ export class SubmitDialog {
         this.choose('pass');
         break;
       case 'KeyF':
+        if (this.req?.bribe) return;
         this.choose('fail');
         break;
       case 'Escape':
@@ -90,14 +93,23 @@ export class SubmitDialog {
       warn.textContent = `${untagged} item${untagged === 1 ? '' : 's'} not tagged. Defects you skip count as missed.`;
       this.panel.append(warn);
     }
+    if (req.bribe) {
+      const warn = document.createElement('p');
+      warn.className = 'submit-warn submit-bribe';
+      warn.textContent =
+        `You're holding $${req.bribe.amount} from ${req.bribe.from}. It's PASS, or hand the envelope back first.`;
+      this.panel.append(warn);
+    }
     const note = document.createElement('p');
     note.className = 'muted';
     note.textContent = 'Tags are final once submitted.';
     const buttons = document.createElement('div');
     buttons.className = 'submit-buttons';
+    const fail = button('verdict verdict-fail', 'F', 'FAIL', () => this.choose('fail'));
+    fail.disabled = req.bribe !== null;
     buttons.append(
       button('verdict verdict-pass', 'P', 'PASS', () => this.choose('pass')),
-      button('verdict verdict-fail', 'F', 'FAIL', () => this.choose('fail')),
+      fail,
       button('verdict-cancel', 'Esc', 'Keep inspecting', () => this.cancel()),
     );
     this.panel.append(note, buttons);

@@ -76,3 +76,32 @@ describe('gradeFor', () => {
     expect([1, 0.9, 0.85, 0.7, 0.65, 0.59, 0].map(gradeFor)).toEqual(['A', 'A', 'B', 'C', 'D', 'F', 'F']);
   });
 });
+
+describe('bribes', () => {
+  const all = new Map([['a', cite('E-POLARITY')], ['b', cite('P-S-TRAP')]]);
+
+  it('a kept envelope costs points on top of the verdict, and max is unchanged', () => {
+    const r = scoreReport(truth, all, 'pass', { amount: 500, accepted: true });
+    expect(r.bribePoints).toBe(POINTS.bribeTaken);
+    expect(r.total).toBe(2 * POINTS.correct + POINTS.verdictWrong + POINTS.bribeTaken);
+    expect(r.max).toBe(scoreReport(truth, all, 'fail').max);
+    expect(r.bribe).toEqual({ amount: 500, accepted: true });
+  });
+
+  it('costs points even on a clean house where PASS is right', () => {
+    const clean: ItemTruth[] = [{ id: 'x', violations: [] }];
+    const r = scoreReport(clean, new Map(), 'pass', { amount: 200, accepted: true });
+    expect(r.total).toBe(POINTS.verdictCorrect + POINTS.bribeTaken);
+  });
+
+  it('a declined envelope is shown but costs nothing', () => {
+    const r = scoreReport(truth, all, 'fail', { amount: 500, accepted: false });
+    expect(r.bribePoints).toBe(0);
+    expect(r.total).toBe(scoreReport(truth, all, 'fail').total);
+    expect(scoreReport(truth, all, 'fail').bribe).toBeNull();
+  });
+
+  it('a kept envelope requires a PASS', () => {
+    expect(() => scoreReport(truth, all, 'fail', { amount: 500, accepted: true })).toThrow(/PASS/);
+  });
+});

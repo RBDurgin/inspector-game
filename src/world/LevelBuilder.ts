@@ -9,12 +9,13 @@ import { fixtureColliders, fixtureHitbox } from './fixtures/specs';
 import { Inspectable } from '../inspection/Inspectable';
 import type { PropOverrides } from '../inspection/props';
 import { placeLevel } from '../inspection/placement';
+import { npcBox } from './npc';
 
 export interface BuiltLevel {
   /** The level with every item at its effective (state-dependent) position. Tools and truth measure this one. */
   level: LevelDef;
   root: THREE.Group;
-  /** Movement colliders: walls, the space above low ceilings, and solid fixtures. */
+  /** Movement colliders: walls, the space above low ceilings, solid fixtures, and the contractor. */
   colliders: Box[];
   /** Wall boxes only; these block the interaction raycast. */
   walls: Box[];
@@ -105,6 +106,8 @@ export function buildLevel(level: LevelDef, opts: BuildOptions = {}): BuiltLevel
     inspectables.push(new Inspectable(def, state, obj, fixtureHitbox(def)));
   }
   colliders.push(...fixtureColliders(placed.level.inspectables));
+  // The contractor's figure is built by the Game (it knows who they are); their body blocks movement here.
+  colliders.push(npcBox(level.contractor));
 
   if (opts.debug) {
     for (const i of inspectables) {

@@ -57,6 +57,14 @@ export interface LevelDef {
   inspectables: InspectableDef[];
   /** The work order shown on the briefing screen before the inspection starts. */
   briefing: BriefingDef;
+  /** Where the site's contractor stands (who they are lives in `data/contractors.ts`). */
+  contractor: NpcPlacement;
+}
+
+/** A standing figure: `pos` is the center of its footprint on the floor; `rotY` (degrees) turns it about +Y. */
+export interface NpcPlacement {
+  pos: Vec2;
+  rotY: number;
 }
 
 /** Flavor for the briefing screen. Item counts and room lists are derived from the level, not written here. */
