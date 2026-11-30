@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { TEST_BRIEFING } from './helpers';
+import { TEST_SITE } from './helpers';
 import { violationsOf } from '../src/inspection/truth';
-import { resolveFixture, type PropOverrides } from '../src/inspection/props';
+import type { PropOverrides } from '../src/inspection/props';
+import { placeLevel } from '../src/inspection/placement';
 import { elmStreet } from '../src/data/levels/elm-street';
 import { getViolation, FIXTURE_TRADE } from '../src/data/codebook';
 import type { InspectableDef, LevelDef } from '../src/world/levelTypes';
 import { M_PER_FT } from '../src/inspection/tools/units';
 
 const FACE = 0.075;
-const truthOf = (level: LevelDef, def: InspectableDef, o: PropOverrides = {}) =>
-  violationsOf(level, def, resolveFixture(def, o));
+/** The item's truth with `o` applied, measured on the placed level (overrides can move fixtures). */
+const truthOf = (level: LevelDef, def: InspectableDef, o: PropOverrides = {}) => {
+  const withDef = level.inspectables.some((d) => d.id === def.id)
+    ? level
+    : { ...level, inspectables: [...level.inspectables, def] };
+  const placed = placeLevel(withDef, new Map([[def.id, o]]));
+  const moved = placed.level.inspectables.find((d) => d.id === def.id)!;
+  return violationsOf(placed.level, moved, placed.states.get(def.id)!);
+};
 
 const outlet = (id: string, x: number, z: number, y = 0.3, rotY = 0): InspectableDef => ({
   id,
@@ -26,7 +34,7 @@ const room = (inspectables: InspectableDef[]): LevelDef => ({
   wallColor: 0,
   rooms: [{ id: 'r', name: 'R', min: { x: 0, z: 0 }, max: { x: 8, z: 4 }, floorColor: 0 }],
   walls: [],
-  briefing: TEST_BRIEFING,
+  ...TEST_SITE,
   inspectables,
 });
 

@@ -17,6 +17,11 @@ export interface OutletProps {
   /** The receptacle is GFCI protected (a GFCI device or an upstream GFCI). */
   gfci: boolean;
   coverPlate: boolean;
+  /**
+   * How far the receptacle has been slid along its wall from its drawn position, in inches, toward the right of
+   * someone facing it. Seeded spacing defects move it; `placement.ts` applies it.
+   */
+  shiftIn: number;
 }
 
 export interface SwitchProps {
@@ -70,7 +75,7 @@ export type FixtureState = { [K in FixtureKind]: { kind: K; props: FixturePropsM
 
 /** Compliant defaults: an item with no props and no defects passes inspection. */
 export const PROP_DEFAULTS: { readonly [K in FixtureKind]: Readonly<FixturePropsMap[K]> } = {
-  outlet: { wiring: 'ok', gfci: false, coverPlate: true },
+  outlet: { wiring: 'ok', gfci: false, coverPlate: true, shiftIn: 0 },
   switch: { coverPlate: true },
   'junction-box': { cover: true },
   panel: { labeled: true, doubleTap: false, undersizedWire: false },

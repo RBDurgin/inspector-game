@@ -7,7 +7,9 @@ import type { Box, Vec2 } from '../src/world/geometry';
 import { fixtureBox, fixtureColliders, fixtureHitbox } from '../src/world/fixtures/specs';
 import { pickTarget, REACH } from '../src/inspection/targeting';
 import { CODEBOOK } from '../src/data/codebook';
-import { roomOf } from '../src/inspection/tools/layout';
+import { facing, roomOf } from '../src/inspection/tools/layout';
+import { placeLevel } from '../src/inspection/placement';
+import { violationsOf } from '../src/inspection/truth';
 
 const level = elmStreet;
 const walls = level.walls.flatMap((w) => wallBoxes(w, { height: level.wallHeight, thickness: level.wallThickness }));
@@ -103,10 +105,44 @@ describe('Elm Street level', () => {
     expect(level.inspectables.some((d) => d.fixture === 'junction-box')).toBe(true);
   });
 
-  it('can seed every codebook violation except spacing (a layout rule, not a prop)', () => {
+  it('can seed every codebook violation', () => {
     const seeded = new Set(level.inspectables.flatMap((d) => (d.candidateDefects ?? []).map((c) => c.violation)));
     const missing = CODEBOOK.map((v) => v.id).filter((id) => !seeded.has(id));
-    expect(missing).toEqual(['E-SPACING']);
+    expect(missing).toEqual([]);
+  });
+
+  it('every candidate defect produces exactly its violation, and nothing on other items', () => {
+    const base = placeLevel(level);
+    for (const def of level.inspectables) {
+      for (const c of def.candidateDefects ?? []) {
+        const placed = placeLevel(level, new Map([[def.id, c.apply]]));
+        for (const d of placed.level.inspectables) {
+          const got = violationsOf(placed.level, d, placed.states.get(d.id)!);
+          const want = d.id === def.id ? [c.violation] : violationsOf(base.level, d, base.states.get(d.id)!);
+          expect(got, `${def.id} → ${c.violation}, on ${d.id}`).toEqual(want);
+        }
+      }
+    }
+  });
+
+  it('keeps shifted fixtures inside their room, on their wall, and clear of walls and other fixtures', () => {
+    for (const def of level.inspectables) {
+      for (const c of def.candidateDefects ?? []) {
+        const placed = placeLevel(level, new Map([[def.id, c.apply]]));
+        const moved = placed.level.inspectables.find((d) => d.id === def.id)!;
+        if (moved.transform === def.transform) continue;
+        expect(roomOf(placed.level, moved), `${def.id} left its room`).toBe(roomOf(level, def));
+        // Same wall: unchanged depth along the facing direction.
+        const f = facing(def.transform.rotY);
+        const depth = (p: { x: number; z: number }) => p.x * f.x + p.z * f.z;
+        expect(depth(moved.transform.pos)).toBeCloseTo(depth(def.transform.pos), 9);
+        const box = fixtureBox(moved);
+        for (const w of walls) expect(overlaps(box, w), `${def.id} shifted into a wall`).toBe(false);
+        for (const o of placed.level.inspectables) {
+          if (o.id !== def.id) expect(overlaps(box, fixtureBox(o)), `${def.id} shifted onto ${o.id}`).toBe(false);
+        }
+      }
+    }
   });
 
   it('every item can be aimed at from somewhere the player can stand', () => {

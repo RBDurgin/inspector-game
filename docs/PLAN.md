@@ -195,8 +195,8 @@ high loop or air gap · hot and cold supplies reversed.
    `junction-box` fixture kind (prop `cover`) carries `E-JBOX-COVER`: the open box shows wire nuts, the clipboard says
    so by eye, and the flashlight sees the splices. The laundry sink makes the washer receptacle need GFCI. Every
    codebook violation except `E-SPACING` can now be seeded; spacing is a layout rule, so it stays unseeded until a
-   level variant (or a removable-receptacle prop) exists. `LevelDef.briefing` holds the work order's flavor (permit,
-   contractor, scope, contractor's note). The pure `inspection/briefing.ts` adds the per-room, per-trade item counts
+   level variant (or a removable-receptacle prop) exists (done in M8: the `shiftIn` prop). `LevelDef.briefing` holds
+   the work order's flavor (permit, contractor, scope, contractor's note). The pure `inspection/briefing.ts` adds the per-room, per-trade item counts
    (derived from the inspectables) and the scoring rules (from `POINTS`). The flow is now Title → Briefing →
    Inspecting: clicking the title opens the work order, and Enter or its button starts the inspection (pointer lock).
    **B** reopens it mid-run (game state `briefing`, not a pause). Tests check that every item can be aimed at from a
@@ -222,6 +222,34 @@ high loop or air gap · hot and cold supplies reversed.
    the footsteps.
 
 Later (v2+): framing trade, contractor dialogue, bribes and reputation, multiple job sites, GLTF art, career mode.
+
+## v2 (M8–M13)
+The detailed plan is in `docs/PLAN-v2.md`. Same rules as v1: pure, tested game logic; thin rendering and UI; truth
+derived from props and layout. One commit per milestone.
+
+9. **M8 Site registry + site picker (and seedable `E-SPACING`)** ✅. `data/levels/index.ts` holds `SITES`,
+   `siteById`, `DEFAULT_SITE_ID`, and `UPCOMING_SITES` (locked teasers for the title). `LevelDef` gained `blurb` and
+   `trades` (a test checks `trades` equals the trades of the site's fixtures, in codebook order). `runSetup` has a
+   `Run { site, seed, difficulty }`; `?site=` is parsed by `parseSite` (unknown or locked ids fall back to Elm Street)
+   and `runSearch` writes it, so the report's replay/next buttons keep the site. `main.ts` picks the level from the
+   run. The title screen has a "Job site" row of cards above the difficulty cards: Elm Street, plus a disabled "Maple
+   Court (coming soon)". **Placement:** outlets have a `shiftIn` prop (inches, toward the right of someone facing the
+   receptacle; default 0). The pure `inspection/placement.ts` has `effectiveTransform(def, state)` and
+   `placeLevel(level, overrides) → { level, states }`, which resolves every item and returns a copy of the level
+   with each item at its effective transform. Decision: rather than each of `layout.ts`, `truth.ts`, and targeting
+   calling `effectiveTransform` (neighbor gaps need the *other* items' positions too), `buildLevel` places the level
+   once and returns it as `BuiltLevel.level`; the meshes, hitboxes (so targeting), colliders, truth, and tools all
+   read that placed level. Never place a placed level again (shifts would stack). `hall-outlet-east` has an
+   `E-SPACING` candidate (`shiftIn: 24`): it ends 6' 8" from the east corner while the gap to the middle receptacle
+   shrinks to 9' 6", so only that item breaks the rule. Every codebook violation is now seedable. Tests: placement
+   per rotation, `placeLevel` purity, the shifted hitbox and tape reading, every Elm Street candidate producing
+   exactly its violation and nothing on other items (on the placed level), shifted fixtures staying in their room,
+   on their wall, and clear of walls and fixtures, `?site=` parsing and round-trips, and the registry.
+10. **M9 Framing trade**: `F-` codebook entries, `stud-bay` / `header` / `joist` fixtures, moisture meter (key 5).
+11. **M10 Maple Court**: a rough-in site across all three trades; shared `tests/levelChecks.ts` run on every site.
+12. **M11 Contractor NPC, dialogue, bribes**: pure `src/dialogue/`, a `dialogue` game state, seeded bribe offers.
+13. **M12 Career mode**: pure `src/career/` (profile, jobs, progress), localStorage, a desk screen.
+14. **M13 Polish + balance**: sounds, Maple Court tuning, per-site seed checks, trade colors, a "v3 later" list.
 
 ## Verification
 - `npm test`: Vitest covers `scoring.ts` (correct, wrong-cite, false-flag, miss, and verdict cases), `seed.ts`

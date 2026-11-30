@@ -1,17 +1,17 @@
 import './ui/styles.css';
 import { Game } from './core/Game';
-import { elmStreet } from './data/levels/elm-street';
-import { parseRunSetup, runSearch } from './core/runSetup';
-import { randomSeed, type Difficulty } from './scoring/seed';
+import { DEFAULT_SITE_ID, SITES, UPCOMING_SITES, siteById } from './data/levels';
+import { parseRunSetup, runSearch, type Run } from './core/runSetup';
+import { randomSeed } from './scoring/seed';
 import { Sfx } from './audio/Sfx';
 import { TitleScreen } from './ui/titleScreen';
 
 const setup = parseRunSetup(window.location.search);
 const sfx = new Sfx();
-const level = elmStreet;
 
-/** Builds the seeded house and opens its work order. */
-function launch(run: { seed: number; difficulty: Difficulty }): void {
+/** Builds the seeded house at the chosen site and opens its work order. */
+function launch(run: Run): void {
+  const level = siteById(run.site) ?? siteById(DEFAULT_SITE_ID)!;
   // Put the run in the address bar (without the skip-title flag), so a refresh or a shared link shows this house.
   window.history.replaceState(null, '', runSearch(window.location.search, run) + window.location.hash);
   const game = new Game(document.body, level, {
@@ -19,10 +19,11 @@ function launch(run: { seed: number; difficulty: Difficulty }): void {
     seed: run.seed,
     difficulty: run.difficulty,
     sfx,
-    // The report's buttons reload the page: same seed, or a new one, at the same difficulty, skipping the title.
+    // The report's buttons reload the page: same seed, or a new one, at the same site and difficulty, skipping
+    // the title.
     onRestart: (next) => {
       const seed = next ?? randomSeed();
-      window.location.search = runSearch(window.location.search, { seed, difficulty: run.difficulty }, true);
+      window.location.search = runSearch(window.location.search, { ...run, seed }, true);
     },
     onTitle: () => {
       const p = new URLSearchParams(window.location.search);
@@ -40,8 +41,17 @@ if (setup.skipTitle) {
   launch(setup);
 } else {
   new TitleScreen(document.body, {
-    jobName: level.name,
-    detail: `Permit ${level.briefing.permit} · ${level.briefing.contractor}`,
+    sites: [
+      ...SITES.map((s) => ({
+        id: s.id,
+        name: s.name,
+        blurb: s.blurb,
+        detail: `Permit ${s.briefing.permit} · ${s.briefing.contractor}`,
+        locked: false,
+      })),
+      ...UPCOMING_SITES.map((s) => ({ ...s, name: `${s.name} (coming soon)`, detail: 'Not yet permitted', locked: true })),
+    ],
+    site: setup.site,
     seed: setup.seed,
     difficulty: setup.difficulty,
     sfx,

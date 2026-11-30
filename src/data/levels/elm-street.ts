@@ -17,6 +17,7 @@ import type { CandidateDefect, InspectableDef, LevelDef } from '../../world/leve
 // Base props are code-compliant (tests check this); each run's seed activates some `candidateDefects`.
 // Layout rules the base layout must keep (tests check these too):
 // - Every wall with receptacles below 30" meets the spacing rule: ≤ 6 ft to each corner, ≤ 12 ft between them.
+//   (A seeded `shiftIn` can break it; positions then come from `inspection/placement.ts`.)
 // - Receptacles within 6 ft of a sink in the same room are GFCI protected in the base props.
 
 const DOOR = { width: 0.9, height: 2.05 } as const;
@@ -194,13 +195,20 @@ const utility: InspectableDef[] = [
 const hall: InspectableDef[] = [
   wallOutlet('hall-outlet-west', 'Hall receptacle (west)', 1.5, 7 - FACE, 180),
   wallOutlet('hall-outlet-middle', 'Hall receptacle (middle)', 5, 7 - FACE, 180),
-  wallOutlet('hall-outlet-east', 'Hall receptacle (east)', 8.5, 7 - FACE, 180),
+  {
+    ...wallOutlet('hall-outlet-east', 'Hall receptacle (east)', 8.5, 7 - FACE, 180),
+    // Slid 24" west (to the viewer's right), it ends up 6' 8" from the east corner: over the 6 ft limit, while the
+    // gap to the middle receptacle shrinks to about 9' 6", so only this receptacle breaks the rule.
+    candidateDefects: [...WIRING, PLATE, { violation: 'E-SPACING', apply: { shiftIn: 24 } }],
+  },
   lightSwitch('hall-switch', 'Hall light switch', FACE, 6.3, 90),
 ];
 
 export const elmStreet: LevelDef = {
   id: 'elm-street',
   name: '1432 Elm Street',
+  blurb: 'Finished remodel: kitchen, bath, and utility room. Final inspection.',
+  trades: ['electrical', 'plumbing'],
   spawn: { pos: { x: 2.5, z: 6.2 }, yawDeg: 0 },
   wallHeight: 2.7,
   wallThickness: 0.15,

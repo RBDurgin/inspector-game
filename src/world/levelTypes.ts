@@ -1,4 +1,5 @@
 import type { Vec2, Vec3 } from './geometry';
+import type { Trade } from '../data/codebook';
 
 /** A door or window cut into a wall. */
 export interface OpeningDef {
@@ -32,6 +33,10 @@ export interface RoomDef {
 export interface LevelDef {
   id: string;
   name: string;
+  /** One line for the title screen's site card. */
+  blurb: string;
+  /** The trades this site's work order covers (tests check it matches the fixtures). */
+  trades: readonly Trade[];
   spawn: { pos: Vec2; yawDeg: number };
   wallHeight: number;
   wallThickness: number;

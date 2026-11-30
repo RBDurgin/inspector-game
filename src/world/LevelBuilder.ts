@@ -6,9 +6,12 @@ import { boxMesh } from './fixtures/structure';
 import { createFixture } from './fixtures';
 import { fixtureColliders, fixtureHitbox } from './fixtures/specs';
 import { Inspectable } from '../inspection/Inspectable';
-import { resolveFixture, type PropOverrides } from '../inspection/props';
+import type { PropOverrides } from '../inspection/props';
+import { placeLevel } from '../inspection/placement';
 
 export interface BuiltLevel {
+  /** The level with every item at its effective (state-dependent) position. Tools and truth measure this one. */
+  level: LevelDef;
   root: THREE.Group;
   /** Movement colliders: walls plus solid fixtures. */
   colliders: Box[];
@@ -81,8 +84,9 @@ export function buildLevel(level: LevelDef, opts: BuildOptions = {}): BuiltLevel
   const walls = [...colliders];
 
   const inspectables: Inspectable[] = [];
-  for (const def of level.inspectables) {
-    const state = resolveFixture(def, opts.overrides?.get(def.id));
+  const placed = placeLevel(level, opts.overrides);
+  for (const def of placed.level.inspectables) {
+    const state = placed.states.get(def.id)!;
     const obj = createFixture(state);
     obj.name = `inspectable:${def.id}`;
     obj.position.set(def.transform.pos.x, def.transform.pos.y, def.transform.pos.z);
@@ -90,7 +94,7 @@ export function buildLevel(level: LevelDef, opts: BuildOptions = {}): BuiltLevel
     root.add(obj);
     inspectables.push(new Inspectable(def, state, obj, fixtureHitbox(def)));
   }
-  colliders.push(...fixtureColliders(level.inspectables));
+  colliders.push(...fixtureColliders(placed.level.inspectables));
 
   if (opts.debug) {
     for (const i of inspectables) {
@@ -111,5 +115,5 @@ export function buildLevel(level: LevelDef, opts: BuildOptions = {}): BuiltLevel
     }
   }
 
-  return { root, colliders, walls, inspectables };
+  return { level: placed.level, root, colliders, walls, inspectables };
 }

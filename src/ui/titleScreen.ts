@@ -1,25 +1,37 @@
-// The title screen: pick a difficulty, see or enter the seed, toggle sound, and start. Shown before the game
+// The title screen: pick a job site and a difficulty, see or enter the seed, toggle sound, and start. Shown before the game
 // (and its seeded house) is built.
 import { GAME_TITLE } from '../core/meta';
-import { difficultyDetail, readSeedInput } from '../core/runSetup';
+import { difficultyDetail, readSeedInput, type Run } from '../core/runSetup';
 import { DIFFICULTIES, DIFFICULTY_PRESETS, randomSeed, type Difficulty } from '../scoring/seed';
 import type { Sfx } from '../audio/Sfx';
 import { CONTROLS_HTML } from './screens';
 
-export interface TitleRequest {
-  jobName: string;
+/** A site card: a playable site, or a locked teaser. */
+export interface SiteCard {
+  id: string;
+  name: string;
+  blurb: string;
   /** e.g. "Permit … · contractor". */
   detail: string;
+  locked: boolean;
+}
+
+export interface TitleRequest {
+  sites: readonly SiteCard[];
+  /** The initially selected site id (falls back to the first unlocked card). */
+  site: string;
   seed: number;
   difficulty: Difficulty;
   sfx: Sfx;
   /** Called from a click or key press, so it may unlock audio and request pointer lock. */
-  onStart: (run: { seed: number; difficulty: Difficulty }) => void;
+  onStart: (run: Run) => void;
 }
 
 export class TitleScreen {
   private readonly el: HTMLDivElement;
   private difficulty: Difficulty;
+  private site: string;
+  private readonly siteCards = new Map<string, HTMLButtonElement>();
   private readonly cards = new Map<Difficulty, HTMLButtonElement>();
   private readonly seedInput: HTMLInputElement;
   private readonly seedError: HTMLParagraphElement;
@@ -31,6 +43,9 @@ export class TitleScreen {
     private readonly req: TitleRequest,
   ) {
     this.difficulty = req.difficulty;
+    const open = req.sites.filter((s) => !s.locked);
+    if (open.length === 0) throw new Error('no playable sites');
+    this.site = open.some((s) => s.id === req.site) ? req.site : open[0]!.id;
     this.el = el('div', 'title-screen');
 
     const hero = el('header', 'title-hero');
@@ -41,8 +56,24 @@ export class TitleScreen {
     );
 
     const card = el('div', 'title-card');
-    const job = el('p', 'title-job');
-    job.append(el('strong', '', req.jobName), ` · ${req.detail}`);
+    const siteRow = el('div', 'title-sites');
+    siteRow.setAttribute('role', 'radiogroup');
+    siteRow.setAttribute('aria-label', 'Job site');
+    for (const s of req.sites) {
+      const b = el('button', 'title-diff title-site');
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.append(el('span', 'title-diff-head', s.name), el('span', 'title-diff-blurb', s.blurb), el('span', 'title-diff-detail', s.detail));
+      if (s.locked) {
+        b.disabled = true;
+        b.classList.add('locked');
+        b.setAttribute('aria-disabled', 'true');
+      } else {
+        b.addEventListener('click', () => this.setSite(s.id, true));
+        this.siteCards.set(s.id, b);
+      }
+      siteRow.append(b);
+    }
 
     const diffRow = el('div', 'title-difficulties');
     diffRow.setAttribute('role', 'radiogroup');
@@ -80,7 +111,7 @@ export class TitleScreen {
     });
     seedRow.append(label, this.seedInput, roll);
     this.seedError = el('p', 'title-seed-error');
-    const seedHint = el('p', 'title-hint', 'Same seed and difficulty, same house. Share it to compare reports.');
+    const seedHint = el('p', 'title-hint', 'Same site, seed, and difficulty, same house. Share it to compare reports.');
 
     const actions = el('div', 'title-actions');
     this.soundBtn = el('button', 'title-sound');
@@ -92,16 +123,26 @@ export class TitleScreen {
     start.addEventListener('click', () => this.start());
     actions.append(this.soundBtn, start);
 
-    card.append(job, el('h3', '', 'Difficulty'), diffRow, el('h3', '', 'House'), seedRow, this.seedError, seedHint, actions);
+    card.append(el('h3', '', 'Job site'), siteRow, el('h3', '', 'Difficulty'), diffRow, el('h3', '', 'House'), seedRow, this.seedError, seedHint, actions);
 
     const controls = el('p', 'title-controls');
     controls.innerHTML = CONTROLS_HTML;
 
     this.el.append(hero, card, controls);
     parent.appendChild(this.el);
+    this.setSite(this.site, false);
     this.setDifficulty(this.difficulty, false);
     this.renderSound();
     window.addEventListener('keydown', this.onKey);
+  }
+
+  private setSite(id: string, audible: boolean): void {
+    this.site = id;
+    for (const [k, b] of this.siteCards) {
+      b.classList.toggle('selected', k === id);
+      b.setAttribute('aria-checked', String(k === id));
+    }
+    if (audible) this.req.sfx.play('click');
   }
 
   private setDifficulty(d: Difficulty, audible: boolean): void {
@@ -145,7 +186,7 @@ export class TitleScreen {
     this.req.sfx.unlock();
     this.req.sfx.play('stamp');
     this.el.remove();
-    this.req.onStart({ seed, difficulty: this.difficulty });
+    this.req.onStart({ site: this.site, seed, difficulty: this.difficulty });
   }
 
   private readonly onKey = (e: KeyboardEvent): void => {

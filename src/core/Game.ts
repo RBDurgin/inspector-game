@@ -74,6 +74,8 @@ export class Game {
   readonly defects: ActiveDefect[];
   /** What each item really has wrong with it, in level order. */
   readonly truth: ItemTruth[];
+  /** The level with items at their seeded positions; tools measure this one. */
+  private readonly placed: LevelDef;
   private result: ReportScore | null = null;
   private readonly timer = new THREE.Timer();
   private readonly steps = new StepCadence();
@@ -110,7 +112,8 @@ export class Game {
     this.defects = rollDefects(level, opts.seed, opts.difficulty);
     const built = buildLevel(level, { debug: opts.debug ?? false, overrides: defectOverrides(this.defects) });
     this.inspectables = built.inspectables;
-    this.truth = built.inspectables.map((i) => ({ id: i.id, violations: violationsOf(level, i.def, i.state) }));
+    this.placed = built.level;
+    this.truth = built.inspectables.map((i) => ({ id: i.id, violations: violationsOf(built.level, i.def, i.state) }));
     this.scene.add(built.root);
 
     this.player = new FirstPersonController(this.camera, document.body, this.input, built.colliders, level.spawn);
@@ -239,7 +242,7 @@ export class Game {
       this.hud.toast(`Aim at a fixture to use the ${name.toLowerCase()}.`);
       return;
     }
-    const result = useTool(tool, { def: target.def, state: target.state, level: this.level });
+    const result = useTool(tool, { def: target.def, state: target.state, level: this.placed });
     if (!result.ok) {
       this.opts.sfx.play('nope');
       this.hud.toast(result.message);

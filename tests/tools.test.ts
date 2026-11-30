@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TEST_BRIEFING } from './helpers';
+import { TEST_SITE } from './helpers';
 import { TOOLS, useTool } from '../src/inspection/tools';
 import { TOOL_IDS, type ToolId, type ToolResult } from '../src/inspection/tools/types';
 import { formatInches, formatLength, M_PER_FT, M_PER_IN } from '../src/inspection/tools/units';
@@ -27,7 +27,7 @@ const room: LevelDef = {
   wallColor: 0,
   rooms: [{ id: 'r', name: 'R', min: { x: 0, z: 0 }, max: { x: 6, z: 4 }, floorColor: 0 }],
   walls: [],
-  briefing: TEST_BRIEFING,
+  ...TEST_SITE,
   inspectables: [
     outlet('n1', 1, FACE),
     outlet('n2', 2.5, FACE),

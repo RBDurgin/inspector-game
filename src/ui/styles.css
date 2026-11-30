@@ -217,8 +217,6 @@ canvas { display: block; }
 .title-card h3 {
   margin: 0.8rem 0 0.35rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #7a746a;
 }
-.title-job { margin: 0; font-size: 1rem; color: #5a5650; }
-.title-job strong { color: #22252a; font-size: 1.1rem; }
 .title-difficulties { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
 @media (max-width: 560px) { .title-difficulties { grid-template-columns: 1fr; } }
 .title-diff {
@@ -230,6 +228,10 @@ canvas { display: block; }
 .title-diff-head { font-weight: 700; font-size: 1rem; }
 .title-diff-blurb { font-size: 0.85rem; color: #4a4640; line-height: 1.3; }
 .title-diff-detail { font-family: ui-monospace, monospace; font-size: 0.75rem; color: #6a645a; }
+.title-sites { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+@media (max-width: 560px) { .title-sites { grid-template-columns: 1fr; } }
+.title-site.locked { cursor: not-allowed; opacity: 0.55; border-style: dashed; background: #f6f2ea; }
+.title-site.locked:hover { border-color: #ddd5c4; }
 .title-diff.selected .title-diff-blurb, .title-diff.selected .title-diff-detail { color: #22252a; }
 .title-seed { display: flex; align-items: center; gap: 0.5rem; }
 .title-seed label { font-weight: 600; }
