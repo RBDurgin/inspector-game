@@ -1,5 +1,5 @@
 import type { Box } from './geometry';
-import type { WallDef } from './levelTypes';
+import type { LevelDef, WallDef } from './levelTypes';
 
 export interface WallDefaults {
   height: number;
@@ -57,4 +57,21 @@ export function wallBoxes(wall: WallDef, defaults: WallDefaults): Box[] {
   }
   push(cursor, length + t / 2, 0, height);
   return boxes;
+}
+
+/**
+ * Solid space above each low-ceilinged room (a crawlspace): from its ceiling up to the wall height, over the room's
+ * footprint. These block movement only, so a standing player can't walk in or stand up there.
+ */
+export function lowCeilingBoxes(level: LevelDef): Box[] {
+  return level.rooms
+    .filter((r) => r.ceilingHeight !== undefined && r.ceilingHeight < level.wallHeight)
+    .map((r) => ({
+      minX: r.min.x,
+      maxX: r.max.x,
+      minY: r.ceilingHeight!,
+      maxY: level.wallHeight,
+      minZ: r.min.z,
+      maxZ: r.max.z,
+    }));
 }

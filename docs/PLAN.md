@@ -275,7 +275,32 @@ derived from props and layout. One commit per milestone.
    uses framing yet:** `tests/framing.test.ts` holds a small test room and an example candidate catalog that covers
    every `F-` violation, each causing exactly its own violation. These candidates are the templates for Maple Court
    in M10. Elm Street's "seed every violation" test now covers only the site's own trades.
-11. **M10 Maple Court**: a rough-in site across all three trades; shared `tests/levelChecks.ts` run on every site.
+11. **M10 Maple Court** ✅: a rough-in site across all three trades; shared `tests/levelChecks.ts` run on every site.
+   Done. `data/levels/maple-court.ts` (27 Maple Court) has a garage (spawn), a great room with the kitchen sink, a
+   bedroom and a bathroom, and a crawlspace: 25 inspectables, 11 framing (4 stud bays, 4 headers over the door and
+   window openings, 3 floor joists), 9 electrical, 5 plumbing. Every codebook violation is seedable there (`E-SPACING`
+   by sliding the east garage receptacle 24"). Walls are bare 2x4s (0.09 m) and 8 ft tall, so a stud bay fills a wall
+   top to bottom. **Open walls:** `LevelDef.openWalls` draws each wall as framing instead of a box; the pure
+   `world/openWalls.ts` turns each solid wall box into members (bottom plate, double top plate, studs at 16" o.c.
+   with a stud at each end of a run, so king studs at openings; a header above an opening; a rough sill under a
+   window), adds 7/16" OSB on the outside of exterior walls (`outsideSide` checks which side has no room), and drops
+   members behind inspectable stud bays and headers (`framingCovers`), which draw their own lumber. Colliders and aim
+   occluders are still the solid wall boxes, so you see through the studs but can't walk or aim through them.
+   `WallDef.solid` keeps a wall a box on an open site (the crawlspace's concrete stem walls). **Crawlspace:** a
+   `RoomDef.ceilingHeight` below the wall height is now solid: `walls.ts` `lowCeilingBoxes` fills the space above it
+   with a movement-only collider, so you crouch through the 1.25 m hatch and can't stand up inside (the controller
+   already refuses to stand into a collider). Joists hang under the 1.45 m ceiling. **Decision:** the plan's
+   "drain/vent stack" has no fixture kind of its own; the vent and cleanout rules ride on the sink rough-ins (laundry,
+   kitchen, vanity) as on Elm Street. The title screen's locked teaser is gone (`UPCOMING_SITES` is empty) and
+   `?site=maple-court` works. **Tests:** `tests/levelChecks.ts` registers the shared checks, and `tests/levels.test.ts`
+   runs them on every site in `SITES`: spawn clear, every room reachable (crouched; low-ceiling rooms *only*
+   crouched), no reachable cell outside the rooms, unique ids, fixtures inside a room and under its ceiling and clear
+   of walls and each other, `trades` matching the fixtures with every violation of those trades seedable, a clean
+   base, each candidate causing exactly its violation and nothing elsewhere, shifted fixtures staying put, every item
+   aimable from a standing or crouching spot, and the briefing counts per room and trade. `tests/elm-street.test.ts`
+   keeps only Elm Street specifics; `tests/maple-court.test.ts` checks the trade mix, the crouch-only crawlspace and
+   hatch, and aiming at a joist from below; `tests/openWalls.test.ts` covers stud lines (never over 16"), members
+   inside their wall boxes and clear of the covers, sheathing sides, and the low-ceiling boxes.
 12. **M11 Contractor NPC, dialogue, bribes**: pure `src/dialogue/`, a `dialogue` game state, seeded bribe offers.
 13. **M12 Career mode**: pure `src/career/` (profile, jobs, progress), localStorage, a desk screen.
 14. **M13 Polish + balance**: sounds, Maple Court tuning, per-site seed checks, trade colors, a "v3 later" list.

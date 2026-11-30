@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { Box } from './geometry';
 import type { LevelDef } from './levelTypes';
-import { wallBoxes } from './walls';
+import { lowCeilingBoxes, wallBoxes } from './walls';
+import { frameWall, framingCovers } from './openWalls';
 import { boxMesh } from './fixtures/structure';
 import { createFixture } from './fixtures';
 import { fixtureColliders, fixtureHitbox } from './fixtures/specs';
@@ -13,7 +14,7 @@ export interface BuiltLevel {
   /** The level with every item at its effective (state-dependent) position. Tools and truth measure this one. */
   level: LevelDef;
   root: THREE.Group;
-  /** Movement colliders: walls plus solid fixtures. */
+  /** Movement colliders: walls, the space above low ceilings, and solid fixtures. */
   colliders: Box[];
   /** Wall boxes only; these block the interaction raycast. */
   walls: Box[];
@@ -68,23 +69,32 @@ export function buildLevel(level: LevelDef, opts: BuildOptions = {}): BuiltLevel
   }
 
   const defaults = { height: level.wallHeight, thickness: level.wallThickness };
+  const placed = placeLevel(level, opts.overrides);
   const wallMats = new Map<number, THREE.MeshStandardMaterial>();
+  const lumberMat = new THREE.MeshStandardMaterial({ color: 0xd9b98a, roughness: 0.85 });
+  const osbMat = new THREE.MeshStandardMaterial({ color: 0xb8925a, roughness: 0.95 });
+  const covers = level.openWalls ? framingCovers(placed.level.inspectables, level.wallThickness) : [];
   for (const wall of level.walls) {
+    const boxes = wallBoxes(wall, defaults);
+    colliders.push(...boxes);
+    if (level.openWalls && !wall.solid) {
+      const frame = frameWall(level, wall, covers);
+      for (const m of frame.members) root.add(boxMesh(m, lumberMat));
+      for (const s of frame.sheathing) root.add(boxMesh(s, osbMat));
+      continue;
+    }
     const color = wall.color ?? level.wallColor;
     let mat = wallMats.get(color);
     if (!mat) {
       mat = new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
       wallMats.set(color, mat);
     }
-    for (const box of wallBoxes(wall, defaults)) {
-      root.add(boxMesh(box, mat));
-      colliders.push(box);
-    }
+    for (const box of boxes) root.add(boxMesh(box, mat));
   }
   const walls = [...colliders];
+  colliders.push(...lowCeilingBoxes(level));
 
   const inspectables: Inspectable[] = [];
-  const placed = placeLevel(level, opts.overrides);
   for (const def of placed.level.inspectables) {
     const state = placed.states.get(def.id)!;
     const obj = createFixture(state);

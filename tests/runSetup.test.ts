@@ -21,9 +21,9 @@ describe('parseRunSetup', () => {
     expect(s.site).toBe('elm-street');
   });
 
-  it('falls back to Elm Street for an unknown or locked site', () => {
+  it('picks a playable site, falling back to Elm Street for an unknown one', () => {
     expect(parseRunSetup('?site=nowhere').site).toBe('elm-street');
-    expect(parseRunSetup('?site=maple-court').site).toBe('elm-street');
+    expect(parseRunSetup('?site=maple-court').site).toBe('maple-court');
   });
 
   it('rolls a seed when the URL one is invalid', () => {

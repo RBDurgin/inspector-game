@@ -19,6 +19,8 @@ export interface WallDef {
   thickness?: number;
   openings?: OpeningDef[];
   color?: number;
+  /** On an open-framed site, draw this wall as a solid box anyway (a concrete stem wall). */
+  solid?: boolean;
 }
 
 export interface RoomDef {
@@ -27,6 +29,10 @@ export interface RoomDef {
   min: Vec2;
   max: Vec2;
   floorColor: number;
+  /**
+   * Defaults to the level's wall height. A lower ceiling is solid: the space above it blocks movement, so the
+   * player must crouch to get in (a crawlspace).
+   */
   ceilingHeight?: number;
 }
 
@@ -41,6 +47,11 @@ export interface LevelDef {
   wallHeight: number;
   wallThickness: number;
   wallColor: number;
+  /**
+   * Rough-in stage: walls are drawn as open framing (studs and plates, sheathed on the outside) that you can see
+   * through. Their colliders and aim occluders stay solid boxes.
+   */
+  openWalls?: boolean;
   rooms: RoomDef[];
   walls: WallDef[];
   inspectables: InspectableDef[];
