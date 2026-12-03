@@ -273,7 +273,7 @@ canvas { display: block; }
 @media (max-width: 560px) { .title-modes { grid-template-columns: 1fr; } }
 
 /* Career desk */
-.career-card { border-top-color: #3b4a63; }
+.career-card { border-top-color: #3b4a63; margin-bottom: auto; } /* pairs with .title-hero's top auto margin */
 .career-plate { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
 .career-rank {
   padding: 0.15rem 0.5rem; border-radius: 4px; background: #3b4a63; color: #fff;
