@@ -16,6 +16,8 @@ import { ReadingLog } from '../inspection/readingLog';
 import { observe } from '../inspection/observe';
 import { AccessLog, ACCESS, accessPrompt, hasAccess } from '../inspection/access';
 import { AccessAnimator } from '../world/accessAnimator';
+import { ViewModel } from '../player/ViewModel';
+import { bladeLength, testerLights } from '../player/viewAnim';
 import { TOOLS, useTool } from '../inspection/tools';
 import { TOOL_IDS, type ToolId } from '../inspection/tools/types';
 import { violationsOf } from '../inspection/truth';
@@ -53,6 +55,9 @@ export type GameState =
 
 /** States that release the pointer on purpose, so losing the lock doesn't pause. */
 const UNLOCKED_STATES: ReadonlySet<GameState> = new Set(['briefing', 'clipboard', 'dialogue', 'submit', 'report']);
+
+/** States where the held tool shows (it stays in hand behind the clipboard and the conversation). */
+const HANDS_STATES: ReadonlySet<GameState> = new Set(['inspecting', 'clipboard', 'dialogue']);
 
 const TALK = { key: 'T', verb: 'Talk to' } as const;
 
@@ -92,6 +97,8 @@ export class Game {
   /** Which doors and covers are open, and the animation that swings them. */
   private readonly access = new AccessLog();
   private readonly doors = new AccessAnimator();
+  /** The tool in hand, drawn over the world. */
+  private readonly viewModel = new ViewModel();
   private readonly flashlight: THREE.SpotLight;
   private readonly submitDialog: SubmitDialog;
   private readonly reportScreen: ReportScreen;
@@ -132,6 +139,8 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    // The world and the held tool are drawn in two passes each frame (see `frame`).
+    this.renderer.autoClear = false;
     container.appendChild(this.renderer.domElement);
     document.title = GAME_TITLE;
 
@@ -246,14 +255,19 @@ export class Game {
   private frame(t: number): void {
     this.timer.update(t);
     const dt = Math.min(this.timer.getDelta(), MAX_DT);
-    if (this.state === 'inspecting' && this.player.controls.isLocked) {
+    const walking = this.state === 'inspecting' && this.player.controls.isLocked;
+    if (walking) {
       this.player.update(dt);
       const { distance, gait } = this.player.lastMove;
       if (this.steps.advance(distance, gait)) this.opts.sfx.play('step', { volume: STEP_VOLUME[gait] });
       this.updateInteraction();
     }
     this.doors.update(dt);
+    this.viewModel.update(dt, walking ? this.player.lastMove : null);
+    this.viewModel.visible = HANDS_STATES.has(this.state);
+    this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
+    this.viewModel.render(this.renderer, this.camera);
   }
 
   private updateInteraction(): void {
@@ -282,7 +296,7 @@ export class Game {
     if (this.input.consumePress('KeyM')) this.toggleSound();
     if (use && this.tool) {
       if (hover?.kind === 'npc') this.useToolOnContractor(this.tool);
-      else this.useToolOn(this.tool, target);
+      else this.useToolOn(this.tool, target, hover?.kind === 'item' ? hover.distance : 0);
     }
     if (open) this.toggleAccess(target);
     if (hover?.kind === 'npc' && (talk || inspect)) this.openDialogue();
@@ -313,6 +327,7 @@ export class Game {
     this.tool = tool;
     this.flashlight.visible = tool === 'flashlight';
     this.hud.setTool(tool);
+    this.viewModel.equip(tool);
   }
 
   /** F: opens or closes the aimed fixture's door or cover. */
@@ -330,11 +345,16 @@ export class Game {
     if (open) this.hud.toast(`${target.def.name}: ${ACCESS[kind]?.noun} ${ACCESS[kind]?.openWord}`);
   }
 
-  private useToolOn(tool: ToolId, target: Inspectable | null): void {
+  /** `distance` is how far the aimed item is, in meters (the tape's blade reaches for it). */
+  private useToolOn(tool: ToolId, target: Inspectable | null, distance: number): void {
     const name = TOOLS[tool].name;
     if (!target) {
       // The flashlight is useful on its own; the others need something to measure.
-      if (tool === 'flashlight') return this.opts.sfx.play('tool-flashlight');
+      if (tool === 'flashlight') {
+        this.viewModel.play({ kind: 'ok' });
+        return this.opts.sfx.play('tool-flashlight');
+      }
+      this.viewModel.play({ kind: 'nope' });
       this.opts.sfx.play('nope');
       this.hud.toast(`Aim at a fixture to use the ${name.toLowerCase()}.`);
       return;
@@ -342,10 +362,16 @@ export class Game {
     const open = this.access.isOpen(target.id);
     const result = useTool(tool, { def: target.def, state: target.state, level: this.placed, open });
     if (!result.ok) {
+      this.viewModel.play({ kind: 'nope' });
       this.opts.sfx.play('nope');
       this.hud.toast(result.message);
       return;
     }
+    this.viewModel.play({
+      kind: 'ok',
+      blade: bladeLength(distance),
+      ...(target.state.kind === 'outlet' ? { lights: testerLights(target.state.props.wiring) } : {}),
+    });
     if (tool === 'moisture' && 'moisturePct' in target.state.props) this.opts.sfx.moisture(target.state.props.moisturePct);
     else this.opts.sfx.play(`tool-${tool}`);
     this.readings.record(target.id, result.reading);
@@ -353,7 +379,11 @@ export class Game {
   }
 
   private useToolOnContractor(tool: ToolId): void {
-    if (tool === 'flashlight') return this.opts.sfx.play('tool-flashlight');
+    if (tool === 'flashlight') {
+      this.viewModel.play({ kind: 'ok' });
+      return this.opts.sfx.play('tool-flashlight');
+    }
+    this.viewModel.play({ kind: 'nope' });
     this.opts.sfx.play('nope');
     const line = 'Do NOT point that at me.';
     this.say(line);

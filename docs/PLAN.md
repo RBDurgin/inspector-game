@@ -450,6 +450,24 @@ derived from props and layout. One commit per milestone.
    flashlight refusing when shut, and a shared level check that every open door and cover clears walls and other
    fixtures.
 
+17. **M16 Held tools** ✅: the equipped tool is a model in the lower right that animates. Done. **Pure:**
+   `player/viewAnim.ts` has `ViewPose` (an offset from rest plus the tape's `extend` and a `lit` flag),
+   `useAnim(tool, t)` over `USE_DURATION`, `nopeAnim`, `equipPose(k)`, `bob`/`bobPhase` (one sway every two strides,
+   scaled by `BOB_AMP` per gait), `bladeLength(distance)` (clamped to `MAX_BLADE`), `plateau`, `addPoses`, and
+   `testerLights(wiring)`, which reads like a real tester's chart (correct: the two ambers; open ground: the middle;
+   hot/neutral reversed: red and the middle). Each curve starts and ends at rest, so they stack without snapping.
+   The tape runs its blade out toward the aimed item and zips back. The tester and the moisture meter jab in, light
+   up while they read, and pull back. The level is set down, rocks, and settles while its bubble slides. The
+   flashlight nods with the click. A refused use shakes. **Thin:** `world/toolModels.ts` builds each tool from
+   boxes and cylinders (the tester is drawn 1.5× so its lights read at arm's length). `player/ViewModel.ts` keeps
+   them in a scene of their own with its own lights, follows the camera, and draws after the world over a cleared
+   depth buffer (`renderer.autoClear` is off), so a tool never clips into a wall. Switching tools lowers the old one
+   before raising the new one. `Hover` now carries the item's `distance` for the tape. The tool stays in hand
+   behind the clipboard and the dialogue, and hides when paused, on the briefing, and on the report.
+   **Tests:** `tests/viewAnim.test.ts` (every curve at rest at both ends and nearly so just inside them, poses kept
+   within reach, the tape fully out once, lit only mid-read, the nope shake, equip, sway only while moving, blade
+   clamping, `plateau`, `addPoses`, and the tester chart).
+
 ### v3 later
 - **Art:** GLTF models for fixtures, the contractor, and props (the meshes still build from boxes).
 - **More sites:** a commercial tenant fit-out, a multi-unit building, a renovation with mixed old and new work, and

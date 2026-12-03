@@ -10,7 +10,7 @@ export interface Highlightable {
 }
 
 /** What's under the reticle: an inspectable, the contractor, or nothing. */
-export type Hover = { kind: 'item'; item: Inspectable } | { kind: 'npc' } | null;
+export type Hover = { kind: 'item'; item: Inspectable; distance: number } | { kind: 'npc' } | null;
 
 /** Center-screen raycast from the camera: tracks and highlights the inspectable (or the contractor) under the reticle. */
 export class Interaction {
@@ -38,7 +38,7 @@ export class Interaction {
     }
     const item = pick ? this.byId.get(pick.id) : undefined;
     this.setCurrent(item ? { id: item.id, highlight: item } : null);
-    return item ? { kind: 'item', item } : null;
+    return item && pick ? { kind: 'item', item, distance: pick.distance } : null;
   }
 
   clear(): void {
