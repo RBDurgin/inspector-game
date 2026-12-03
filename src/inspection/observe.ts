@@ -1,6 +1,7 @@
 // Pure: what the inspector sees by eye, without tools. These lines reveal the codebook's 'visual' defects.
 import type { FixtureState, StudBayProps } from './props';
 import { holeNeedsNailPlate } from './truth';
+import { ACCESS } from './access';
 
 function cableRun(p: StudBayProps): string {
   if (p.holeDiaIn <= 0) return 'Nothing runs through the studs';
@@ -10,7 +11,18 @@ function cableRun(p: StudBayProps): string {
     : 'Cable runs through holes bored near the middle of the studs, with no nail plates';
 }
 
-export function observe(state: FixtureState): string[] {
+/** What's seen by eye; `open` adds a note that the fixture's door or cover is open (the flashlight reads inside). */
+export function observe(state: FixtureState, open = false): string[] {
+  const lines = byEye(state);
+  const access = ACCESS[state.kind];
+  if (open && access) {
+    const noun = access.noun.charAt(0).toUpperCase() + access.noun.slice(1);
+    lines.push(`${noun} ${access.openWord}: light it up to look inside`);
+  }
+  return lines;
+}
+
+function byEye(state: FixtureState): string[] {
   switch (state.kind) {
     case 'outlet':
     case 'switch':

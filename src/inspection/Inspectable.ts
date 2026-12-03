@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Box } from '../world/geometry';
 import type { InspectableDef } from '../world/levelTypes';
 import type { FixtureState } from './props';
+import type { AccessRig } from '../world/fixtures/rig';
 
 const HIGHLIGHT = new THREE.Color(0x4a3400);
 
@@ -15,6 +16,8 @@ export class Inspectable {
     readonly state: FixtureState,
     readonly object: THREE.Object3D,
     readonly hitbox: Box,
+    /** The parts that move when its door or cover opens; null when it has none. */
+    readonly access: AccessRig | null = null,
   ) {
     object.traverse((o) => {
       if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) {

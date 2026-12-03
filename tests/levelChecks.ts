@@ -14,6 +14,10 @@ import { violationsOf } from '../src/inspection/truth';
 import { buildBriefing } from '../src/inspection/briefing';
 import { NPC_SIZE, NPC_TARGET_ID, npcBox, npcHitbox } from '../src/world/npc';
 import { contractorFor } from '../src/data/contractors';
+import { Box3 } from 'three';
+import { createFixture } from '../src/world/fixtures';
+import { resolveFixture } from '../src/inspection/props';
+import { hasAccess } from '../src/inspection/access';
 
 const EPS = 1e-6;
 const STEP = 0.1;
@@ -121,6 +125,28 @@ export function levelChecks(level: LevelDef): void {
         );
         for (const w of walls) expect(overlaps(box, w), `${id} cuts into a wall`).toBe(false);
         for (const o of boxes) if (o.id !== id) expect(overlaps(box, o.box), `${id} overlaps ${o.id}`).toBe(false);
+      }
+    });
+
+    it('swings every door and cover open clear of walls and other fixtures', () => {
+      for (const def of level.inspectables.filter((d) => hasAccess(d.fixture))) {
+        const { object, access } = createFixture(resolveFixture(def));
+        object.position.set(def.transform.pos.x, def.transform.pos.y, def.transform.pos.z);
+        object.rotation.y = ((def.transform.rotY ?? 0) * Math.PI) / 180;
+        for (const m of access!.movers) {
+          m.node.rotation.y += m.dRotY ?? 0;
+          if (m.dPos) m.node.position.add({ x: m.dPos.x, y: m.dPos.y, z: m.dPos.z });
+        }
+        object.updateMatrixWorld(true);
+        for (const m of access!.movers) {
+          const b = new Box3().setFromObject(m.node);
+          const box = { minX: b.min.x, minY: b.min.y, minZ: b.min.z, maxX: b.max.x, maxY: b.max.y, maxZ: b.max.z };
+          for (const w of walls) expect(overlaps(box, w), `${def.id}'s ${m.node.name} opens into a wall`).toBe(false);
+          for (const o of level.inspectables) {
+            if (o.id === def.id) continue;
+            expect(overlaps(box, fixtureBox(o)), `${def.id}'s ${m.node.name} opens into ${o.id}`).toBe(false);
+          }
+        }
       }
     });
 

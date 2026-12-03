@@ -16,6 +16,9 @@ export type SfxId =
   | 'stamp'
   | 'click'
   | 'cash'
+  | 'door-open'
+  | 'door-close'
+  | 'cover'
   | `tool-${ToolId}`;
 
 const MUTE_KEY = 'gc-game.muted';
@@ -118,6 +121,23 @@ export class Sfx {
         for (const [dt, hz] of [[0.3, 5200], [0.37, 6100], [0.46, 5600]] as const) {
           this.noiseBurst(t + dt, 0.025, { type: 'bandpass', freq: hz, q: 8 }, 0.25 * v);
         }
+        break;
+      case 'door-open':
+        // The latch lets go, then a short hinge creak.
+        this.tone(t, 1800, 0.015, 'square', 0.07 * v);
+        this.tone(t + 0.03, 420, 0.3, 'sawtooth', 0.04 * v, 610);
+        this.noiseBurst(t + 0.03, 0.25, { type: 'bandpass', freq: 1400, q: 6 }, 0.12 * v, 0.05);
+        break;
+      case 'door-close':
+        // A soft wooden thunk and the latch catching.
+        this.tone(t + 0.12, 110, 0.12, 'sine', 0.4 * v, 70);
+        this.noiseBurst(t + 0.12, 0.07, { type: 'lowpass', freq: 800, q: 0.7 }, 0.4 * v);
+        this.tone(t + 0.16, 2200, 0.015, 'square', 0.06 * v);
+        break;
+      case 'cover':
+        // Sheet metal scraping against the tank.
+        this.sweep(t, 0.22, 2600, 1300, 0.22 * v);
+        this.tone(t + 0.2, 340, 0.08, 'triangle', 0.12 * v);
         break;
       case 'tool-tape':
         // The blade zipping out, then the snap back.

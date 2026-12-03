@@ -44,7 +44,7 @@ const item = (id: string, level: LevelDef = room): InspectableDef => {
 };
 
 function use(tool: ToolId, def: InspectableDef, overrides: PropOverrides = {}, level: LevelDef = room): ToolResult {
-  return useTool(tool, { def, state: resolveFixture(def, overrides), level });
+  return useTool(tool, { def, state: resolveFixture(def, overrides), level, open: true });
 }
 function lines(tool: ToolId, def: InspectableDef, overrides: PropOverrides = {}, level?: LevelDef): string[] {
   const r = use(tool, def, overrides, level);
@@ -157,6 +157,24 @@ describe('level', () => {
 });
 
 describe('flashlight', () => {
+  it('cannot see behind a closed cabinet, panel door, or burner cover', () => {
+    const closed = (def: InspectableDef) =>
+      useTool('flashlight', { def, state: resolveFixture(def), level: room, open: false });
+    const r = closed(item('sink'));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toBe('Open the cabinet first (F).');
+    const at = (fixture: 'panel' | 'water-heater'): InspectableDef => ({
+      id: fixture,
+      name: fixture,
+      fixture,
+      transform: { pos: { x: 1, y: 0, z: FACE } },
+    });
+    expect(closed(at('panel')).ok).toBe(false);
+    expect(closed(at('water-heater')).ok).toBe(false);
+    // Fixtures without a door don't care.
+    expect(closed(item('toilet')).ok).toBe(true);
+  });
+
   it('reveals what is under the sink', () => {
     expect(lines('flashlight', item('sink'))).toEqual([
       'Trap: P-trap with a horizontal arm into the wall',

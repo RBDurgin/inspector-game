@@ -93,7 +93,7 @@ describe('the Elm Street spacing defect', () => {
   });
 
   it('the tape measure reads the gap to the corner over 6 ft', () => {
-    const r = useTool('tape', { def: moved, state, level: placed.level });
+    const r = useTool('tape', { def: moved, state, level: placed.level, open: false });
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.reading.lines).toContain('Along the wall, left: 6 ft 8 in to the corner');

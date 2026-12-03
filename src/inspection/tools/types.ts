@@ -18,6 +18,8 @@ export interface ToolContext {
   def: InspectableDef;
   state: FixtureState;
   level: LevelDef;
+  /** The fixture's door or cover is open (see `inspection/access.ts`); only matters for fixtures that have one. */
+  open: boolean;
 }
 
 /** A tool's findings on one item. Readings state facts; deciding whether they break code is the player's job. */

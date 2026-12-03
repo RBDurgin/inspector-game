@@ -47,7 +47,8 @@ export class Hud {
   /**
    * Shows the prompt for the hovered item (with its tag, and a click hint for the equipped tool), or clears it
    * when `name` is null. `action` is the key and verb, "E Inspect" by default ("T Talk to" for the contractor), and
-   * `trade` puts the item's trade chip before its name.
+   * `trade` puts the item's trade chip before its name. `access` adds a second key hint after the name, such as
+   * "F Open cabinet".
    */
   setTarget(
     name: string | null,
@@ -56,12 +57,15 @@ export class Hud {
       toolName?: string | null;
       action?: { key: string; verb: string };
       trade?: Trade | null;
+      access?: { key: string; verb: string } | null;
     } = {},
   ): void {
-    const { tag = null, toolName = null, action = INSPECT, trade = null } = opts;
+    const { tag = null, toolName = null, action = INSPECT, trade = null, access = null } = opts;
     this.reticle.classList.toggle('active', name !== null);
     const text =
-      name === null ? '' : [name, tag ?? '', toolName ?? '', action.key, action.verb, trade ?? ''].join('|');
+      name === null
+        ? ''
+        : [name, tag ?? '', toolName ?? '', action.key, action.verb, trade ?? '', access?.verb ?? ''].join('|');
     if (text === this.promptText) return;
     this.promptText = text;
     this.prompt.replaceChildren();
@@ -69,6 +73,12 @@ export class Hud {
     this.prompt.append(kbd(action.key), ` ${action.verb} `);
     if (trade !== null) this.prompt.append(tradeChip(trade));
     this.prompt.append(name);
+    if (access !== null) {
+      const hint = document.createElement('span');
+      hint.className = 'prompt-tool';
+      hint.append(kbd(access.key), ` ${access.verb}`);
+      this.prompt.append(hint);
+    }
     if (toolName !== null) {
       const hint = document.createElement('span');
       hint.className = 'prompt-tool';

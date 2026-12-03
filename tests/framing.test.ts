@@ -60,12 +60,12 @@ const level: LevelDef = {
 const truth = (d: InspectableDef, o: PropOverrides = {}) => violationsOf(level, d, resolveFixture(d, o));
 
 function lines(tool: ToolId, d: InspectableDef, o: PropOverrides = {}): string[] {
-  const r = useTool(tool, { def: d, state: resolveFixture(d, o), level });
+  const r = useTool(tool, { def: d, state: resolveFixture(d, o), level, open: true });
   if (!r.ok) throw new Error(`expected a reading, got: ${r.message}`);
   return r.reading.lines;
 }
 const refuses = (tool: ToolId, d: InspectableDef, o: PropOverrides = {}) =>
-  !useTool(tool, { def: d, state: resolveFixture(d, o), level }).ok;
+  !useTool(tool, { def: d, state: resolveFixture(d, o), level, open: true }).ok;
 
 /**
  * Example candidate defects for every framing violation, written the way a site will carry them (M10's Maple Court
@@ -131,7 +131,7 @@ describe('framing sizes', () => {
       for (const o of [{}, ...candidates.map((c) => c.apply)]) {
         const state = resolveFixture(d, o);
         const { w, h, d: depth } = stateSize(state);
-        const b = new Box3().setFromObject(createFixture(state));
+        const b = new Box3().setFromObject(createFixture(state).object);
         const eps = 0.005;
         expect(b.min.x, d.id).toBeGreaterThanOrEqual(-w / 2 - eps);
         expect(b.max.x, d.id).toBeLessThanOrEqual(w / 2 + eps);

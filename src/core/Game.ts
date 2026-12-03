@@ -14,6 +14,8 @@ import { FIXTURE_TRADE } from '../data/codebook';
 import { ClipboardPanel } from '../ui/clipboardPanel';
 import { ReadingLog } from '../inspection/readingLog';
 import { observe } from '../inspection/observe';
+import { AccessLog, ACCESS, accessPrompt, hasAccess } from '../inspection/access';
+import { AccessAnimator } from '../world/accessAnimator';
 import { TOOLS, useTool } from '../inspection/tools';
 import { TOOL_IDS, type ToolId } from '../inspection/tools/types';
 import { violationsOf } from '../inspection/truth';
@@ -87,6 +89,9 @@ export class Game {
   private readonly clipboard: Clipboard;
   private readonly clipboardPanel: ClipboardPanel;
   private readonly readings = new ReadingLog();
+  /** Which doors and covers are open, and the animation that swings them. */
+  private readonly access = new AccessLog();
+  private readonly doors = new AccessAnimator();
   private readonly flashlight: THREE.SpotLight;
   private readonly submitDialog: SubmitDialog;
   private readonly reportScreen: ReportScreen;
@@ -148,6 +153,7 @@ export class Game {
     this.defects = rollDefects(level, opts.seed, opts.difficulty);
     const built = buildLevel(level, { debug: opts.debug ?? false, overrides: defectOverrides(this.defects) });
     this.inspectables = built.inspectables;
+    for (const i of built.inspectables) if (i.access) this.doors.add(i.id, i.access);
     this.placed = built.level;
     this.truth = built.inspectables.map((i) => ({ id: i.id, violations: violationsOf(built.level, i.def, i.state) }));
     this.scene.add(built.root);
@@ -246,6 +252,7 @@ export class Game {
       if (this.steps.advance(distance, gait)) this.opts.sfx.play('step', { volume: STEP_VOLUME[gait] });
       this.updateInteraction();
     }
+    this.doors.update(dt);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -262,6 +269,7 @@ export class Game {
         tag: tag ? tagLabel(tag) : null,
         toolName,
         trade: target ? FIXTURE_TRADE[target.def.fixture] : null,
+        access: target ? accessPrompt(target.def.fixture, this.access.isOpen(target.id)) : null,
       });
     }
     // Always consume presses so one aimed at nothing doesn't fire later on the next hover.
@@ -270,11 +278,13 @@ export class Game {
     const talk = this.input.consumePress('KeyT');
     const submit = this.input.consumePress('KeyR');
     const brief = this.input.consumePress('KeyB');
+    const open = this.input.consumePress('KeyF');
     if (this.input.consumePress('KeyM')) this.toggleSound();
     if (use && this.tool) {
       if (hover?.kind === 'npc') this.useToolOnContractor(this.tool);
       else this.useToolOn(this.tool, target);
     }
+    if (open) this.toggleAccess(target);
     if (hover?.kind === 'npc' && (talk || inspect)) this.openDialogue();
     else if (inspect && target) this.openClipboard(target);
     else if (talk) this.hud.toast(`Walk up to ${this.contractor.name} and aim at them to talk.`);
@@ -305,6 +315,21 @@ export class Game {
     this.hud.setTool(tool);
   }
 
+  /** F: opens or closes the aimed fixture's door or cover. */
+  private toggleAccess(target: Inspectable | null): void {
+    if (!target) return;
+    const kind = target.def.fixture;
+    if (!hasAccess(kind)) {
+      this.opts.sfx.play('nope');
+      this.hud.toast(`Nothing to open on the ${target.def.name.toLowerCase()}.`);
+      return;
+    }
+    const open = this.access.toggle(target.id);
+    this.doors.set(target.id, open);
+    this.opts.sfx.play(kind === 'water-heater' ? 'cover' : open ? 'door-open' : 'door-close');
+    if (open) this.hud.toast(`${target.def.name}: ${ACCESS[kind]?.noun} ${ACCESS[kind]?.openWord}`);
+  }
+
   private useToolOn(tool: ToolId, target: Inspectable | null): void {
     const name = TOOLS[tool].name;
     if (!target) {
@@ -314,7 +339,8 @@ export class Game {
       this.hud.toast(`Aim at a fixture to use the ${name.toLowerCase()}.`);
       return;
     }
-    const result = useTool(tool, { def: target.def, state: target.state, level: this.placed });
+    const open = this.access.isOpen(target.id);
+    const result = useTool(tool, { def: target.def, state: target.state, level: this.placed, open });
     if (!result.ok) {
       this.opts.sfx.play('nope');
       this.hud.toast(result.message);
@@ -417,7 +443,7 @@ export class Game {
       name: target.def.name,
       trade: FIXTURE_TRADE[target.def.fixture],
       current: this.clipboard.get(target.id),
-      observations: observe(target.state),
+      observations: observe(target.state, this.access.isOpen(target.id)),
       readings: this.readings.get(target.id),
       onTag: (tag) => {
         this.clipboard.set(target.id, tag);

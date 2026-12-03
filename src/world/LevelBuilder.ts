@@ -98,12 +98,12 @@ export function buildLevel(level: LevelDef, opts: BuildOptions = {}): BuiltLevel
   const inspectables: Inspectable[] = [];
   for (const def of placed.level.inspectables) {
     const state = placed.states.get(def.id)!;
-    const obj = createFixture(state);
+    const { object: obj, access } = createFixture(state);
     obj.name = `inspectable:${def.id}`;
     obj.position.set(def.transform.pos.x, def.transform.pos.y, def.transform.pos.z);
     obj.rotation.y = THREE.MathUtils.degToRad(def.transform.rotY ?? 0);
     root.add(obj);
-    inspectables.push(new Inspectable(def, state, obj, fixtureHitbox(def)));
+    inspectables.push(new Inspectable(def, state, obj, fixtureHitbox(def), access));
   }
   colliders.push(...fixtureColliders(placed.level.inspectables));
   // The contractor's figure is built by the Game (it knows who they are); their body blocks movement here.

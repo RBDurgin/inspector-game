@@ -427,6 +427,29 @@ derived from props and layout. One commit per milestone.
    `noShow`, `startJob` only once, `isActiveJob`, filing clears the job, a forfeit's grade, fee, reputation, and
    cash, a new desk after a forfeit, and audits rolling on forfeits.
 
+16. **M15 Access doors** ✅: the sink cabinets, the panel, and the water heater's burner open with **F**, and the
+   flashlight can't see behind them while they're shut. Done. **Pure:** `inspection/access.ts` has `ACCESS` (sink:
+   "cabinet", panel: "panel door", water heater: "burner cover", with their verbs), `accessPrompt(kind, open)` for the
+   HUD ("F Open cabinet" / "F Close cabinet"), `closedMessage`, and `AccessLog` (the open ids, like `ReadingLog`).
+   `ToolContext.open` is new, and the flashlight refuses on a closed access fixture ("Open the cabinet first (F).").
+   `observe(state, open)` adds a "Cabinet open" line. `core/anim.ts` has `approach`, `lerp`, `clamp01`, `pulse`,
+   and two easings. **Meshes:** `createFixture` returns `{ object, access }`, where `access` is an `AccessRig`
+   (`world/fixtures/rig.ts`: movers that turn by `dRotY` or slide by `dPos` from their built pose, plus an optional
+   `glow`). The sink is now a hollow cabinet with two doors that swing 90° (100° hit the wall beside the Elm Street
+   vanity). Inside, built to the state: a P-trap into the wall or an S-trap through the floor, the vent stub, an AAV
+   behind a glued panel, or no vent, the cleanout plug, the dishwasher hose (high loop, air gap on the counter, or
+   along the cabinet floor), and the supply stops, with the red handle on the side that feeds hot. The panel's door
+   swings 110° on its left hinge onto 20 breakers with their conductors: breaker 7 gets two under one terminal when
+   double-tapped, and breaker 12's cable jacket is white (14 AWG) or yellow. The directory card is inside the door.
+   The water heater's cover slides off to the floor beside it, showing a blue flame (unlit material, so hover
+   tinting leaves it alone) that flickers while it's off. Sizes, hitboxes, and colliders are unchanged.
+   **Runtime:** `world/accessAnimator.ts` eases each rig over 0.4 s. `Game` owns the log and the animator, toggles
+   on F (with a "Nothing to open" toast elsewhere), and passes `open` to the tools and `observe`. New sounds:
+   `door-open`, `door-close`, `cover`. **Tests:** `tests/access.test.ts` (kinds, prompts, the log, observe lines,
+   rigs only on access kinds, sink, panel, and water heater interiors named by state), `tests/anim.test.ts`, the
+   flashlight refusing when shut, and a shared level check that every open door and cover clears walls and other
+   fixtures.
+
 ### v3 later
 - **Art:** GLTF models for fixtures, the contractor, and props (the meshes still build from boxes).
 - **More sites:** a commercial tenant fit-out, a multi-unit building, a renovation with mixed old and new work, and

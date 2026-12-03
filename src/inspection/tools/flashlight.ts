@@ -1,4 +1,5 @@
 import type { DishwasherDrain, Trap, Vent } from '../props';
+import { closedMessage, hasAccess } from '../access';
 import { TOOL_NAMES, notApplicable, reading, type Tool } from './types';
 
 const TRAP: Record<Trap, string> = {
@@ -16,12 +17,16 @@ const DISHWASHER: Record<Exclude<DishwasherDrain, 'none'>, string> = {
   'no-loop': 'Dishwasher drain: runs along the cabinet floor straight into the disposal',
 };
 
-/** Lights dark spaces (under sinks, inside the panel) so hidden defects can be seen. Also a real light in the scene. */
+/**
+ * Lights dark spaces (under sinks, inside the panel) so hidden defects can be seen, once their door or cover is
+ * open. Also a real light in the scene.
+ */
 export const flashlight: Tool = {
   id: 'flashlight',
   name: TOOL_NAMES.flashlight,
   key: '4',
-  use({ state }) {
+  use({ state, open }) {
+    if (hasAccess(state.kind) && !open) return notApplicable(closedMessage(state.kind));
     switch (state.kind) {
       case 'sink': {
         const p = state.props;
