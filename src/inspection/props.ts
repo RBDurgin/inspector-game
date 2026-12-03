@@ -11,6 +11,7 @@ export type Trap = 'p' | 's';
 export type Vent = 'ok' | 'none' | 'aav-inaccessible';
 export type DishwasherDrain = 'none' | 'high-loop' | 'air-gap' | 'no-loop';
 export type Supplies = 'ok' | 'reversed';
+export type SwitchLoad = 'light' | 'disposal';
 
 export interface OutletProps {
   wiring: Wiring;
@@ -26,6 +27,10 @@ export interface OutletProps {
 
 export interface SwitchProps {
   coverPlate: boolean;
+  /** What it runs: its room's ceiling light (see `switches.ts`), or a disposal under the sink. */
+  load: SwitchLoad;
+  /** Wired to its load. A disconnected light switch flips without the light changing. */
+  connected: boolean;
 }
 
 export interface JunctionBoxProps {
@@ -132,7 +137,7 @@ export type FixtureState = { [K in FixtureKind]: { kind: K; props: FixturePropsM
 /** Compliant defaults: an item with no props and no defects passes inspection. */
 export const PROP_DEFAULTS: { readonly [K in FixtureKind]: Readonly<FixturePropsMap[K]> } = {
   outlet: { wiring: 'ok', gfci: false, coverPlate: true, shiftIn: 0 },
-  switch: { coverPlate: true },
+  switch: { coverPlate: true, load: 'light', connected: true },
   'junction-box': { cover: true },
   panel: { labeled: true, doubleTap: false, undersizedWire: false },
   sink: { trap: 'p', drainSlopeInPerFt: 0.25, vent: 'ok', cleanout: true, dishwasher: 'none', supplies: 'ok' },
@@ -174,6 +179,7 @@ export const SIZE_PROPS: { readonly [K in FixtureKind]?: readonly (keyof Fixture
 /** Allowed values for the string-valued props. */
 const PROP_ENUMS: Partial<Record<FixtureKind, Record<string, readonly string[]>>> = {
   outlet: { wiring: ['ok', 'reversed', 'open-ground'] },
+  switch: { load: ['light', 'disposal'] },
   sink: {
     trap: ['p', 's'],
     vent: ['ok', 'none', 'aav-inaccessible'],

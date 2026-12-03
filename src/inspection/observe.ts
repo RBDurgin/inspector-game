@@ -1,7 +1,8 @@
 // Pure: what the inspector sees by eye, without tools. These lines reveal the codebook's 'visual' defects.
-import type { FixtureState, StudBayProps } from './props';
+import type { FixtureState, StudBayProps, SwitchProps } from './props';
 import { holeNeedsNailPlate } from './truth';
 import { ACCESS } from './access';
+import { SWITCH_KEY } from './switches';
 
 function cableRun(p: StudBayProps): string {
   if (p.holeDiaIn <= 0) return 'Nothing runs through the studs';
@@ -11,9 +12,19 @@ function cableRun(p: StudBayProps): string {
     : 'Cable runs through holes bored near the middle of the studs, with no nail plates';
 }
 
-/** What's seen by eye; `open` adds a note that the fixture's door or cover is open (the flashlight reads inside). */
-export function observe(state: FixtureState, open = false): string[] {
+function switchTry(p: SwitchProps, flipped: boolean): string {
+  if (!flipped) return `Not tried yet: flip it (${SWITCH_KEY}) to check what it runs`;
+  if (p.load === 'disposal') return p.connected ? 'Flipped it: the disposal grinds' : 'Flipped it: the disposal stays quiet';
+  return p.connected ? 'Flipped it: the ceiling light follows the switch' : "Flipped it: the ceiling light doesn't respond";
+}
+
+/**
+ * What's seen by eye; `open` adds a note that the fixture's door or cover is open (the flashlight reads inside), and
+ * `flipped` says the inspector has tried the switch, so its line says what the switch did.
+ */
+export function observe(state: FixtureState, open = false, flipped = false): string[] {
   const lines = byEye(state);
+  if (state.kind === 'switch') lines.push(switchTry(state.props, flipped));
   const access = ACCESS[state.kind];
   if (open && access) {
     const noun = access.noun.charAt(0).toUpperCase() + access.noun.slice(1);

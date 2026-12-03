@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { GAME_TITLE } from './meta';
 import { Input } from './Input';
-import { buildLevel } from '../world/LevelBuilder';
+import { buildLevel, setRoomLight, type RoomLight } from '../world/LevelBuilder';
+import { setToggle } from '../world/fixtures/electrical';
 import type { LevelDef } from '../world/levelTypes';
 import { FirstPersonController } from '../player/FirstPersonController';
 import { Overlay } from '../ui/screens';
@@ -16,6 +17,7 @@ import { ReadingLog } from '../inspection/readingLog';
 import { observe } from '../inspection/observe';
 import { AccessLog, ACCESS, accessPrompt, hasAccess } from '../inspection/access';
 import { AccessAnimator } from '../world/accessAnimator';
+import { SwitchBoard, switchedRoom, switchPrompt } from '../inspection/switches';
 import { ViewModel } from '../player/ViewModel';
 import { bladeLength, testerLights } from '../player/viewAnim';
 import { TOOLS, useTool } from '../inspection/tools';
@@ -97,6 +99,9 @@ export class Game {
   /** Which doors and covers are open, and the animation that swings them. */
   private readonly access = new AccessLog();
   private readonly doors = new AccessAnimator();
+  /** Every switch's position and every room light, flipped with F. */
+  private readonly switches: SwitchBoard;
+  private readonly roomLights: Map<string, RoomLight>;
   /** The tool in hand, drawn over the world. */
   private readonly viewModel = new ViewModel();
   private readonly flashlight: THREE.SpotLight;
@@ -164,6 +169,14 @@ export class Game {
     this.inspectables = built.inspectables;
     for (const i of built.inspectables) if (i.access) this.doors.add(i.id, i.access);
     this.placed = built.level;
+    this.roomLights = built.roomLights;
+    this.switches = new SwitchBoard(
+      built.inspectables.flatMap((i) =>
+        i.state.kind === 'switch'
+          ? [{ id: i.id, room: switchedRoom(built.level, i.def, i.state), connected: i.state.props.connected }]
+          : [],
+      ),
+    );
     this.truth = built.inspectables.map((i) => ({ id: i.id, violations: violationsOf(built.level, i.def, i.state) }));
     this.scene.add(built.root);
 
@@ -283,7 +296,9 @@ export class Game {
         tag: tag ? tagLabel(tag) : null,
         toolName,
         trade: target ? FIXTURE_TRADE[target.def.fixture] : null,
-        access: target ? accessPrompt(target.def.fixture, this.access.isOpen(target.id)) : null,
+        access: target
+          ? (switchPrompt(target.state) ?? accessPrompt(target.def.fixture, this.access.isOpen(target.id)))
+          : null,
       });
     }
     // Always consume presses so one aimed at nothing doesn't fire later on the next hover.
@@ -330,9 +345,10 @@ export class Game {
     this.viewModel.equip(tool);
   }
 
-  /** F: opens or closes the aimed fixture's door or cover. */
+  /** F: opens or closes the aimed fixture's door or cover, or flips a switch. */
   private toggleAccess(target: Inspectable | null): void {
     if (!target) return;
+    if (this.switches.has(target.id)) return this.flipSwitch(target);
     const kind = target.def.fixture;
     if (!hasAccess(kind)) {
       this.opts.sfx.play('nope');
@@ -343,6 +359,22 @@ export class Game {
     this.doors.set(target.id, open);
     this.opts.sfx.play(kind === 'water-heater' ? 'cover' : open ? 'door-open' : 'door-close');
     if (open) this.hud.toast(`${target.def.name}: ${ACCESS[kind]?.noun} ${ACCESS[kind]?.openWord}`);
+  }
+
+  /** Flips the switch's lever; the room light follows only if the switch is connected. */
+  private flipSwitch(target: Inspectable): void {
+    const r = this.switches.flip(target.id);
+    setToggle(target.object, r.up);
+    this.opts.sfx.play('switch');
+    const room = target.state.kind === 'switch' ? switchedRoom(this.placed, target.def, target.state) : null;
+    const lamp = room ? this.roomLights.get(room) : undefined;
+    if (lamp && r.lightOn !== null) setRoomLight(lamp, r.lightOn);
+    if (r.lightOn === null) {
+      if (r.worked) this.opts.sfx.play('disposal');
+      else this.hud.toast(`${target.def.name}: nothing happens.`);
+    } else if (!r.worked) {
+      this.hud.toast(`${target.def.name}: click. The light doesn't change.`);
+    }
   }
 
   /** `distance` is how far the aimed item is, in meters (the tape's blade reaches for it). */
@@ -473,7 +505,7 @@ export class Game {
       name: target.def.name,
       trade: FIXTURE_TRADE[target.def.fixture],
       current: this.clipboard.get(target.id),
-      observations: observe(target.state, this.access.isOpen(target.id)),
+      observations: observe(target.state, this.access.isOpen(target.id), this.switches.wasFlipped(target.id)),
       readings: this.readings.get(target.id),
       onTag: (tag) => {
         this.clipboard.set(target.id, tag);

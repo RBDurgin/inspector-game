@@ -97,6 +97,7 @@ export function violationsOf(level: LevelDef, def: InspectableDef, state: Fixtur
       break;
     }
     case 'switch':
+      if (!state.props.connected) out.push('E-SWITCH');
       if (!state.props.coverPlate) out.push('E-COVER-PLATE');
       break;
     case 'junction-box':

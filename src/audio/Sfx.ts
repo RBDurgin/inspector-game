@@ -19,6 +19,8 @@ export type SfxId =
   | 'door-open'
   | 'door-close'
   | 'cover'
+  | 'switch'
+  | 'disposal'
   | `tool-${ToolId}`;
 
 const MUTE_KEY = 'gc-game.muted';
@@ -138,6 +140,16 @@ export class Sfx {
         // Sheet metal scraping against the tank.
         this.sweep(t, 0.22, 2600, 1300, 0.22 * v);
         this.tone(t + 0.2, 340, 0.08, 'triangle', 0.12 * v);
+        break;
+      case 'switch':
+        // A toggle's snap: a sharp tick and a little body behind it.
+        this.noiseBurst(t, 0.012, { type: 'highpass', freq: 3000, q: 0.7 }, 0.35 * v);
+        this.tone(t, 900, 0.03, 'triangle', 0.12 * v, 500);
+        break;
+      case 'disposal':
+        // A motor spinning up and grinding for a moment.
+        this.tone(t + 0.05, 60, 0.9, 'sawtooth', 0.07 * v, 120);
+        this.noiseBurst(t + 0.1, 0.8, { type: 'lowpass', freq: 500, q: 1.5 }, 0.2 * v, 0.1);
         break;
       case 'tool-tape':
         // The blade zipping out, then the snap back.

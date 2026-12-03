@@ -31,15 +31,29 @@ export function outlet(props: OutletProps): THREE.Group {
   return g;
 }
 
-/** Single-pole toggle switch. */
+/** The switch's lever pivot is named this; `setToggle` flips it. */
+export const TOGGLE_NODE = 'toggle';
+/** The lever's tilt, in radians: negative tips it up. */
+const TOGGLE_TILT = 0.45;
+
+/** Single-pole toggle switch. Its lever pivots at the plate's center (`setToggle`); it's built up (on). */
 export function lightSwitch(props: SwitchProps): THREE.Group {
   const { w, h, d } = FIXTURE_SPECS.switch.size;
   const g = new THREE.Group();
   plateOrOpenBox(g, w, h, d, props.coverPlate);
-  const toggle = block(0.012, 0.03, 0.014, -0.006, h / 2 - 0.005, d * 0.5, mat(0xe9e4d6, 0.5));
-  toggle.rotation.x = -0.35;
-  g.add(toggle);
+  const pivot = new THREE.Group();
+  pivot.name = TOGGLE_NODE;
+  pivot.position.set(0, h / 2, d * 0.5);
+  pivot.add(block(0.011, 0.008, 0.022, -0.0055, -0.004, 0, mat(0xe9e4d6, 0.5)));
+  g.add(pivot);
+  setToggle(g, true);
   return g;
+}
+
+/** Points a switch's lever up (on) or down. */
+export function setToggle(fixture: THREE.Object3D, up: boolean): void {
+  const pivot = fixture.getObjectByName(TOGGLE_NODE);
+  if (pivot) pivot.rotation.x = up ? -TOGGLE_TILT : TOGGLE_TILT;
 }
 
 /** Square steel junction box. With its blank cover on it's a plain plate; without, the splices hang out. */

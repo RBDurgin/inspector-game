@@ -87,6 +87,7 @@ describe('violationsOf', () => {
     expect(truthOf(lvl, wh, { tprEndHeightIn: 6.5 })).toEqual(['P-TPR-DISCHARGE']);
     const sw: InspectableDef = { id: 'sw', name: 'sw', fixture: 'switch', transform: { pos: { x: 4, y: 1.2, z: FACE } } };
     expect(truthOf(lvl, sw, { coverPlate: false })).toEqual(['E-COVER-PLATE']);
+    expect(truthOf(lvl, sw, { connected: false })).toEqual(['E-SWITCH']);
     const jb: InspectableDef = { id: 'jb', name: 'jb', fixture: 'junction-box', transform: { pos: { x: 4, y: 2.2, z: FACE } } };
     expect(truthOf(lvl, jb)).toEqual([]);
     expect(truthOf(lvl, jb, { cover: false })).toEqual(['E-JBOX-COVER']);

@@ -175,6 +175,16 @@ export const CODEBOOK: readonly Violation[] = [
     quip: 'Exposed terminals make a fun surprise for curious fingers.',
   },
   {
+    id: 'E-SWITCH',
+    trade: 'electrical',
+    section: 'UIC 210.70',
+    basedOn: 'NEC 210.70(A)(1)',
+    title: 'Light switch not connected',
+    description: 'Each habitable room needs a lighting outlet controlled by a wall switch, and the switch must work it.',
+    detection: 'visual',
+    quip: 'The switch is decorative. The light answers to a higher power.',
+  },
+  {
     id: 'E-JBOX-COVER',
     trade: 'electrical',
     section: 'UIC 314.25',

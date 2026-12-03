@@ -37,6 +37,7 @@ const WIRING: CandidateDefect[] = [
 const PLATE: CandidateDefect = { violation: 'E-COVER-PLATE', apply: { coverPlate: false } };
 const NO_GFCI: CandidateDefect = { violation: 'E-GFCI', apply: { gfci: false } };
 const JBOX: CandidateDefect = { violation: 'E-JBOX-COVER', apply: { cover: false } };
+const DEAD_SWITCH: CandidateDefect = { violation: 'E-SWITCH', apply: { connected: false } };
 
 /** A general-purpose wall receptacle. */
 const wallOutlet = (id: string, name: string, x: number, z: number, rotY: number): InspectableDef => ({
@@ -52,7 +53,7 @@ const lightSwitch = (id: string, name: string, x: number, z: number, rotY: numbe
   name,
   fixture: 'switch',
   transform: { pos: { x, y: SWITCH, z }, rotY },
-  candidateDefects: [PLATE],
+  candidateDefects: [PLATE, DEAD_SWITCH],
 });
 
 const kitchen: InspectableDef[] = [
@@ -91,6 +92,7 @@ const kitchen: InspectableDef[] = [
     name: 'Disposal switch',
     fixture: 'switch',
     transform: { pos: { x: 3.4, y: SWITCH, z: FACE } },
+    props: { load: 'disposal' },
     candidateDefects: [PLATE],
   },
   {

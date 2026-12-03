@@ -20,6 +20,21 @@ export interface BuiltLevel {
   /** Wall boxes only; these block the interaction raycast. */
   walls: Box[];
   inspectables: Inspectable[];
+  /** Each room's ceiling light, by room id (`setRoomLight` turns one on or off). */
+  roomLights: Map<string, RoomLight>;
+}
+
+/** A room's ceiling light: the light itself and the lamp's glowing lens. */
+export interface RoomLight {
+  light: THREE.PointLight;
+  lens: THREE.MeshStandardMaterial;
+}
+
+const LENS_GLOW = 1.4;
+
+export function setRoomLight(r: RoomLight, on: boolean): void {
+  r.light.visible = on;
+  r.lens.emissiveIntensity = on ? LENS_GLOW : 0;
 }
 
 const SLAB = 0.05;
@@ -45,6 +60,7 @@ export function buildLevel(level: LevelDef, opts: BuildOptions = {}): BuiltLevel
   ground.position.y = -0.06;
   root.add(ground);
 
+  const roomLights = new Map<string, RoomLight>();
   const ceilingMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.95 });
   for (const room of level.rooms) {
     const ceiling = room.ceilingHeight ?? level.wallHeight;
@@ -62,11 +78,22 @@ export function buildLevel(level: LevelDef, opts: BuildOptions = {}): BuiltLevel
       ),
     );
 
-    // One ceiling light per room, sized to its area.
+    // One ceiling light per room, sized to its area, under a flush-mount lamp whose lens glows while it's on.
     const area = (room.max.x - room.min.x) * (room.max.z - room.min.z);
+    const cx = (room.min.x + room.max.x) / 2;
+    const cz = (room.min.z + room.max.z) / 2;
     const light = new THREE.PointLight(0xfff1dc, 2 + area * 0.45, 0, 2);
-    light.position.set((room.min.x + room.max.x) / 2, ceiling - 0.25, (room.min.z + room.max.z) / 2);
+    light.position.set(cx, ceiling - 0.25, cz);
     root.add(light);
+    const lens = new THREE.MeshStandardMaterial({ color: 0xf6f1e4, emissive: 0xfff1dc, roughness: 0.4 });
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.06, 24), lens);
+    lamp.name = `lamp:${room.id}`;
+    lamp.position.set(cx, ceiling - 0.03, cz);
+    // A rough-in site has no fixtures hung yet: just the light.
+    if (!level.openWalls) root.add(lamp);
+    const entry = { light, lens };
+    setRoomLight(entry, true);
+    roomLights.set(room.id, entry);
   }
 
   const defaults = { height: level.wallHeight, thickness: level.wallThickness };
@@ -128,5 +155,5 @@ export function buildLevel(level: LevelDef, opts: BuildOptions = {}): BuiltLevel
     }
   }
 
-  return { level: placed.level, root, colliders, walls, inspectables };
+  return { level: placed.level, root, colliders, walls, inspectables, roomLights };
 }

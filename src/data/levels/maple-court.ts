@@ -41,6 +41,8 @@ const WIRING: CandidateDefect[] = [
 ];
 const PLATE: CandidateDefect = { violation: 'E-COVER-PLATE', apply: { coverPlate: false } };
 const NO_GFCI: CandidateDefect = { violation: 'E-GFCI', apply: { gfci: false } };
+/** Bottom of a light switch (center ≈ 50"). */
+const SWITCH = 1.2;
 const wet = (moisturePct: number): CandidateDefect => ({ violation: 'F-WET-LUMBER', apply: { moisturePct } });
 
 /** A 4 ft stud bay on a wall face; `pos` is the bay's back-center at the floor. */
@@ -188,6 +190,14 @@ const greatRoom: InspectableDef[] = [
 const bedroom: InspectableDef[] = [
   wallOutlet('bedroom-outlet-north', 'Bedroom receptacle (north)', 16 - FACE, 1.2, -90),
   wallOutlet('bedroom-outlet-south', 'Bedroom receptacle (south)', 16 - FACE, 2.8, -90),
+  {
+    id: 'bedroom-switch',
+    name: 'Bedroom light switch',
+    fixture: 'switch',
+    // Just inside the door, on the latch side.
+    transform: { pos: { x: 12 + FACE, y: SWITCH, z: 2.8 }, rotY: 90 },
+    candidateDefects: [PLATE, { violation: 'E-SWITCH', apply: { connected: false } }],
+  },
   studBay('bedroom-stud-bay', 'Bedroom wall framing', 14, 4 - FACE, 180, [
     { violation: 'F-STUD-SPACING', apply: { spacingIn: 19.2 } },
     { violation: 'F-NAIL-PLATE', apply: { holeOffsetIn: -1 } },

@@ -468,6 +468,21 @@ derived from props and layout. One commit per milestone.
    within reach, the tape fully out once, lit only mid-read, the nope shake, equip, sway only while moving, blade
    clamping, `plateau`, `addPoses`, and the tester chart).
 
+18. **M17 Working light switches** ✅: F flips a light switch, and the room's ceiling light goes off and on with it,
+   unless the switch isn't connected. Done. **Data:** `SwitchProps` gains `load` (`'light'`, the default, or
+   `'disposal'` for Elm Street's disposal switch) and `connected`. A new violation, `E-SWITCH` (UIC 210.70, after
+   NEC 210.70(A)(1), visual), is seeded with `connected: false` on every room light switch, and Maple Court gets a
+   bedroom light switch so it can seed it too (each contractor has an excuse). **Pure:** `inspection/switches.ts`
+   has `switchedRoom` (the room the switch faces into, via `roomOf`; null for a disposal), `switchPrompt`, and
+   `SwitchBoard`, which tracks toggles, lit rooms, and which switches were tried. Everything starts on; a
+   disconnected switch's light is fed some other way, so it stays lit whatever the toggle says. `observe` takes a
+   `flipped` flag: before a try the clipboard says "Not tried yet", after it says whether the light followed.
+   **Thin:** each room's light gets a flush-mount lamp whose lens glows while it's on (not on open-framed sites);
+   `setRoomLight` hides the point light and dims the lens. The lever pivots at the plate's center (`setToggle`).
+   `Game` routes F on a switch to the board before the access doors, plays a new `switch` snap (and `disposal`
+   grind), and toasts when nothing changes. **Tests:** `tests/switches.test.ts` (rooms per switch, one switch per
+   room, the board's flips, prompts, observe lines, the lever) and `E-SWITCH` in the truth tests.
+
 ### v3 later
 - **Art:** GLTF models for fixtures, the contractor, and props (the meshes still build from boxes).
 - **More sites:** a commercial tenant fit-out, a multi-unit building, a renovation with mixed old and new work, and
