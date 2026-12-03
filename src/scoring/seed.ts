@@ -85,6 +85,14 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
+/** Mixes a run seed with a salt into an independent stream seed. */
+export function streamSeed(seed: number, salt: number): number {
+  let h = Math.imul((seed ^ salt) >>> 0, 0x9e3779b1) >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b) >>> 0;
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
 /** Seeds the title screen offers: short enough to read aloud. */
 export const MAX_RANDOM_SEED = 999_999;
 

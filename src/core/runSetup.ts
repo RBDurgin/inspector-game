@@ -14,10 +14,15 @@ export interface RunSetup extends Run {
   debug: boolean;
   /** Skip the title screen and go straight to the work order (set by the report's replay / next buttons). */
   skipTitle: boolean;
+  /** Career mode: the page opens on the inspector's desk instead of the title. */
+  career: boolean;
 }
 
 /** The query flag the report's buttons set to skip the title screen. Consumed on load. */
 export const SKIP_TITLE_PARAM = 'go';
+
+/** The query flag for career mode. */
+export const CAREER_PARAM = 'career';
 
 /** A known site id, or null. */
 export function parseSite(text: string | null | undefined, known: readonly string[] = SITE_IDS): string | null {
@@ -32,6 +37,7 @@ export function parseRunSetup(search: string, random: () => number = Math.random
     difficulty: parseDifficulty(p.get('difficulty')) ?? 'normal',
     debug: p.get('debug') === '1',
     skipTitle: p.get(SKIP_TITLE_PARAM) === '1',
+    career: p.get(CAREER_PARAM) === '1',
   };
 }
 
@@ -51,6 +57,19 @@ export function runSearch(
   if (skipTitle) p.set(SKIP_TITLE_PARAM, '1');
   else p.delete(SKIP_TITLE_PARAM);
   return `?${p.toString()}`;
+}
+
+/**
+ * The query string for the career desk (`on`) or the title screen (off), keeping unrelated params (like `debug`).
+ * The desk drops the whole run; the title drops the seed but keeps the site and difficulty as its preselection.
+ */
+export function careerSearch(current: string, on: boolean): string {
+  const p = new URLSearchParams(current);
+  for (const k of on ? ['site', 'seed', 'difficulty', SKIP_TITLE_PARAM] : ['seed', SKIP_TITLE_PARAM]) p.delete(k);
+  if (on) p.set(CAREER_PARAM, '1');
+  else p.delete(CAREER_PARAM);
+  const q = p.toString();
+  return q ? `?${q}` : '';
 }
 
 export type SeedInput = { ok: true; seed: number } | { ok: false; message: string };

@@ -338,7 +338,46 @@ derived from props and layout. One commit per milestone.
    deflection roll, bribe scoring, and a new shared level check: the contractor stands in a room, clear of walls and
    fixtures, and can be aimed at from a reachable standing spot. Their collider is part of every reachability and
    aiming check.
-13. **M12 Career mode**: pure `src/career/` (profile, jobs, progress), localStorage, a desk screen.
+13. **M12 Career mode** ✅: pure `src/career/` (profile, jobs, progress), localStorage, a desk screen.
+   Done. **Profile** (`career/profile.ts`): `CareerProfile { version, name, seed, rank, reputation (0–100, start 10),
+   cash, jobsDone, history (oldest first, capped at 25), openBribes }`. `parseProfile(text, freshSeed, migrations)`
+   runs the `MIGRATIONS` chain (empty: v1 is the first format; tests inject one), then validates every field. Bad
+   JSON, any bad field, or an unknown or future version gives a fresh profile. Ranks: Trainee 0 → Inspector 25 →
+   Senior 55 → Chief 80 (`RANK_INFO`, with fee multipliers 1 / 1.25 / 1.6 / 2). **Jobs** (`career/jobs.ts`):
+   `nextJobs(profile, siteIds, seed = offerSeed(profile))` gives 3 offers seeded by the profile's own `seed` and
+   `jobsDone`. Decision: the plan's free `seed` argument defaults to this, so a reload shows the same desk and you
+   can't reroll offers. Gating: Maple Court opens at Inspector (`SITE_RANK`), and each rank has its own
+   difficulties (`RANK_DIFFICULTIES`: trainee easy/normal, inspector all three, senior and chief normal/hard). No two
+   offers share a site and difficulty while another pair is free, and a newly unlocked site is always the first
+   offer. Fee = `BASE_PAY` (300/450/650) × site factor (Maple Court 1.15) × rank multiplier × 0.9–1.1, rounded to
+   $10. `findOffer` matches a run to a desk offer. **Progress** (`career/progress.ts`): `applyResult(profile, job,
+   score, bribe)` returns a new profile with a `JobRecord` appended. Reputation: `GRADE_REP` A +8, B +5, C +2, D −4,
+   F −10, with gains × 0.75 / 1 / 1.5 by difficulty, and +2 for a declined envelope (a small addition to the plan).
+   The fee is paid × `GRADE_PAY` (A 100% … F 25%). A kept envelope pays its cash now and goes into `openBribes`.
+   Each later job rolls a seeded audit per open envelope (`auditFinds`: 20%, on its own stream from the job seed,
+   the job number, and the envelope's job). If found: a fine of 2× the envelope (cash floors at 0) and −30
+   reputation. After 5 later jobs unfound, it's cleared. Rank follows reputation with hysteresis (`rankFor`): you're
+   promoted as far as the reputation reaches and demoted only when more than 8 below your rank's threshold, so an
+   audit usually costs a rank. `describeRecord` gives the plain-language lines. `streamSeed` moved to
+   `scoring/seed.ts` (still re-exported from `dialogue/rolls.ts`). **Storage** (`career/storage.ts`, key
+   `gc-game.career`) is the only impure piece, using try/catch like the mute toggle. **Flow:** the title has a Mode
+   row (Quick play / Career, key K, with a one-line career summary). Career opens `ui/careerScreen.ts` at
+   `?career=1`: an editable name plate, rank, cash, jobs done, a reputation bar with rank ticks, a warning while
+   envelopes are on the books, the last job's record, three job cards (click or 1–3), the history, and Retire
+   (confirm, then a fresh profile). Taking a job launches the run with `career=1&site&seed&difficulty` in the URL,
+   so it can be replayed by hand; a refresh mid-run lands on the desk with the job still offered. **Decision:** the
+   result is filed when the report is scored, not when you click "Back to the office", so leaving the report some
+   other way can't dodge a bad grade. `GameOptions.career.file` re-reads the profile and files only if the run is
+   still on the desk, which stops double filing (two tabs, say). The career report shows the filed lines and
+   replaces the replay/next buttons with "Back to the office". **Tests** (`tests/career.test.ts`, plus
+   `runSetup`): profile round-trip, rejection of garbage and of each bad field, future and unmigrated versions, an
+   injected migration, and name cleaning; offers deterministic per seed and jobs done, gated by rank, distinct,
+   newest site first, paying more by rank, and `findOffer` before and after filing; reputation by grade and
+   difficulty, fee by grade, purity, clamping, promotion and demotion thresholds, kept and declined envelopes, audit
+   determinism and rate, an audit's fine, reputation, and demotion, the cash floor, the audit window clearing, the
+   history cap, and `career=1` URL parsing. **Known gap:** quitting a career run before submitting (back to the
+   title, or closing the tab) leaves the job on offer, so you could look over a house and then retry it. A forfeit
+   rule can come in M13 if it matters.
 14. **M13 Polish + balance**: sounds, Maple Court tuning, per-site seed checks, trade colors, a "v3 later" list.
 
 ## Verification

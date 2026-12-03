@@ -1,15 +1,9 @@
 // Pure, seeded rolls for the contractor: whether (and when, and for how much) they offer a bribe, and which item
 // they try to steer the inspector away from. Each uses its own rng stream so it never shifts the defect roll.
-import { mulberry32 } from '../scoring/seed';
-import type { BribeOffer } from './types';
+import { mulberry32, streamSeed } from '../scoring/seed';
 
-/** Mixes a run seed with a salt into an independent stream seed. */
-export function streamSeed(seed: number, salt: number): number {
-  let h = Math.imul((seed ^ salt) >>> 0, 0x9e3779b1) >>> 0;
-  h ^= h >>> 16;
-  h = Math.imul(h, 0x85ebca6b) >>> 0;
-  return (h ^ (h >>> 13)) >>> 0;
-}
+export { streamSeed };
+import type { BribeOffer } from './types';
 
 const BRIBE_SALT = 0xb1be;
 const DEFLECT_SALT = 0xdef1;

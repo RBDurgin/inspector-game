@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { difficultyDetail, parseRunSetup, parseSite, readSeedInput, runSearch } from '../src/core/runSetup';
+import { careerSearch, difficultyDetail, parseRunSetup, parseSite, readSeedInput, runSearch } from '../src/core/runSetup';
 
 describe('parseRunSetup', () => {
   it('reads site, seed, difficulty, debug, and the skip-title flag', () => {
@@ -9,6 +9,7 @@ describe('parseRunSetup', () => {
       difficulty: 'hard',
       debug: true,
       skipTitle: true,
+      career: false,
     });
   });
 
@@ -81,5 +82,26 @@ describe('readSeedInput', () => {
 describe('difficultyDetail', () => {
   it('summarizes the preset', () => {
     expect(difficultyDetail('normal')).toMatch(/^\d+–\d+ defects · clean house \d+%$/);
+  });
+});
+
+describe('career mode in the URL', () => {
+  it('reads the career flag', () => {
+    expect(parseRunSetup('?career=1').career).toBe(true);
+    expect(parseRunSetup('?career=0').career).toBe(false);
+    expect(parseRunSetup('').career).toBe(false);
+  });
+
+  it('keeps the career flag through runSearch, so a career run can be replayed from its URL', () => {
+    const q = runSearch('?career=1', { site: 'maple-court', seed: 7, difficulty: 'hard' });
+    expect(parseRunSetup(q)).toMatchObject({ career: true, site: 'maple-court', seed: 7, difficulty: 'hard' });
+  });
+
+  it('careerSearch opens the desk without a run, or the title without the seed', () => {
+    const desk = new URLSearchParams(careerSearch('?debug=1&site=maple-court&seed=4&difficulty=hard&go=1', true));
+    expect([...desk.keys()].sort()).toEqual(['career', 'debug']);
+    const title = new URLSearchParams(careerSearch('?career=1&site=maple-court&seed=4&difficulty=hard&go=1', false));
+    expect(Object.fromEntries(title)).toEqual({ site: 'maple-court', difficulty: 'hard' });
+    expect(careerSearch('?career=1', false)).toBe('');
   });
 });

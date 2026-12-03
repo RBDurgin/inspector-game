@@ -25,6 +25,8 @@ export interface TitleRequest {
   sfx: Sfx;
   /** Called from a click or key press, so it may unlock audio and request pointer lock. */
   onStart: (run: Run) => void;
+  /** Career mode: one line about the saved career, and opening the desk. */
+  career: { summary: string; onOpen: () => void };
 }
 
 export class TitleScreen {
@@ -56,6 +58,27 @@ export class TitleScreen {
     );
 
     const card = el('div', 'title-card');
+    const modeRow = el('div', 'title-modes');
+    const quick = el('button', 'title-diff selected');
+    quick.type = 'button';
+    quick.setAttribute('aria-pressed', 'true');
+    quick.append(
+      el('span', 'title-diff-head', 'Quick play'),
+      el('span', 'title-diff-blurb', 'Any site, any seed. Nothing is kept.'),
+    );
+    const career = el('button', 'title-diff');
+    career.type = 'button';
+    career.setAttribute('aria-pressed', 'false');
+    const careerHead = el('span', 'title-diff-head');
+    careerHead.append(el('kbd', '', 'K'), ' Career');
+    career.append(
+      careerHead,
+      el('span', 'title-diff-blurb', 'Take jobs, build a reputation, get promoted. Saved in this browser.'),
+      el('span', 'title-diff-detail', req.career.summary),
+    );
+    career.addEventListener('click', () => this.openCareer());
+    modeRow.append(quick, career);
+
     const siteRow = el('div', 'title-sites');
     siteRow.setAttribute('role', 'radiogroup');
     siteRow.setAttribute('aria-label', 'Job site');
@@ -123,7 +146,7 @@ export class TitleScreen {
     start.addEventListener('click', () => this.start());
     actions.append(this.soundBtn, start);
 
-    card.append(el('h3', '', 'Job site'), siteRow, el('h3', '', 'Difficulty'), diffRow, el('h3', '', 'House'), seedRow, this.seedError, seedHint, actions);
+    card.append(el('h3', '', 'Mode'), modeRow, el('h3', '', 'Job site'), siteRow, el('h3', '', 'Difficulty'), diffRow, el('h3', '', 'House'), seedRow, this.seedError, seedHint, actions);
 
     const controls = el('p', 'title-controls');
     controls.innerHTML = CONTROLS_HTML;
@@ -189,6 +212,16 @@ export class TitleScreen {
     this.req.onStart({ site: this.site, seed, difficulty: this.difficulty });
   }
 
+  private openCareer(): void {
+    if (this.done) return;
+    this.done = true;
+    window.removeEventListener('keydown', this.onKey);
+    this.req.sfx.unlock();
+    this.req.sfx.play('paper');
+    this.el.remove();
+    this.req.career.onOpen();
+  }
+
   private readonly onKey = (e: KeyboardEvent): void => {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
       e.preventDefault();
@@ -201,6 +234,7 @@ export class TitleScreen {
     const d = DIFFICULTIES[i];
     if (d) this.setDifficulty(d, true);
     else if (e.code === 'KeyM') this.toggleSound();
+    else if (e.code === 'KeyK') this.openCareer();
   };
 }
 

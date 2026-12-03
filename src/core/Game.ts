@@ -62,6 +62,11 @@ export interface GameOptions {
   onRestart: (seed: number | null) => void;
   /** Goes back to the title screen. */
   onTitle: () => void;
+  /**
+   * A career job: `file` records the scored report in the career when it's submitted (returning what changed, or
+   * null if the job couldn't be filed), and `onOffice` goes back to the desk.
+   */
+  career?: { file: (score: ReportScore) => readonly string[] | null; onOffice: () => void };
 }
 
 /** Footstep loudness by gait. */
@@ -471,6 +476,9 @@ export class Game {
     if (this.player.controls.isLocked) this.player.controls.unlock();
     this.opts.sfx.play('stamp');
     this.opts.sfx.playJingle(this.result.grade);
+    // Filed as soon as it's scored, so leaving the report any way can't dodge a bad grade.
+    const career = this.opts.career;
+    const careerLines = career ? career.file(this.result) : null;
     this.reportScreen.show({
       score: this.result,
       names: new Map(this.inspectables.map((i) => [i.id, i.def.name])),
@@ -480,6 +488,7 @@ export class Game {
       onReplay: () => this.opts.onRestart(this.opts.seed),
       onNew: () => this.opts.onRestart(null),
       onTitle: () => this.opts.onTitle(),
+      ...(career ? { career: { lines: careerLines, onOffice: career.onOffice } } : {}),
     });
     return this.result;
   }

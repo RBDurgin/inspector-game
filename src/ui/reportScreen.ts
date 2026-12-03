@@ -14,6 +14,11 @@ export interface ReportRequest {
   onReplay: () => void;
   onNew: () => void;
   onTitle: () => void;
+  /**
+   * A career job: what filing it did (null if it couldn't be filed) and the way back to the desk, which replaces
+   * the replay / next buttons.
+   */
+  career?: { lines: readonly string[] | null; onOffice: () => void };
 }
 
 const OUTCOME_LABELS: Record<Outcome, string> = {
@@ -116,15 +121,25 @@ export class ReportScreen {
     }
 
     const buttons = el('div', 'submit-buttons');
-    const replay = el('button', 'verdict', 'Same house again');
-    replay.addEventListener('click', req.onReplay);
-    const next = el('button', 'verdict verdict-pass', 'Next inspection');
-    next.addEventListener('click', req.onNew);
     const title = el('button', 'verdict', 'Title screen');
     title.addEventListener('click', req.onTitle);
-    buttons.append(title, replay, next);
+    let career: HTMLElement | null = null;
+    if (req.career) {
+      const office = el('button', 'verdict verdict-pass', 'Back to the office');
+      office.addEventListener('click', req.career.onOffice);
+      buttons.append(title, office);
+      career = el('div', 'report-career');
+      const lines = req.career.lines ?? ['This job was no longer on your desk, so it was not filed.'];
+      career.append(...lines.map((l) => el('p', '', l)));
+    } else {
+      const replay = el('button', 'verdict', 'Same house again');
+      replay.addEventListener('click', req.onReplay);
+      const next = el('button', 'verdict verdict-pass', 'Next inspection');
+      next.addEventListener('click', req.onNew);
+      buttons.append(title, replay, next);
+    }
 
-    sheet.append(head, summary, ...(bribe ? [bribe] : []), list, buttons);
+    sheet.append(head, summary, ...(bribe ? [bribe] : []), ...(career ? [career] : []), list, buttons);
     this.el.replaceChildren(sheet);
     this.el.hidden = false;
   }
