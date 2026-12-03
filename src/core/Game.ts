@@ -23,8 +23,9 @@ import { bladeLength, testerLights } from '../player/viewAnim';
 import { TOOLS, useTool } from '../inspection/tools';
 import { TOOL_IDS, type ToolId } from '../inspection/tools/types';
 import { violationsOf } from '../inspection/truth';
-import { defectOverrides, rollDefects, type ActiveDefect, type Difficulty } from '../scoring/seed';
+import { defectOverrides, type ActiveDefect, type Difficulty } from '../scoring/seed';
 import { scoreReport, type ItemTruth, type ReportScore, type Verdict } from '../scoring/scoring';
+import { houseFor, rollSeedFor, visitOf, type ClaimResult, type Revisit } from '../career/reinspect';
 import { SubmitDialog } from '../ui/submitDialog';
 import { ReportScreen } from '../ui/reportScreen';
 import { BriefingScreen } from '../ui/briefingScreen';
@@ -77,6 +78,8 @@ export interface GameOptions {
    * null if the job couldn't be filed), and `onOffice` goes back to the desk.
    */
   career?: { file: (score: ReportScore) => readonly string[] | null; onOffice: () => void };
+  /** A re-inspection: the house is rebuilt with the contractor's claimed fixes (see `career/reinspect.ts`). */
+  revisit?: Revisit | null;
 }
 
 /** Footstep loudness by gait. */
@@ -110,8 +113,10 @@ export class Game {
   private readonly briefingScreen: BriefingScreen;
   readonly briefing: Briefing;
   private readonly inspectables: Inspectable[];
-  /** The defects seeded this run. */
+  /** The defects seeded this run (after any claimed fixes). */
   readonly defects: ActiveDefect[];
+  /** On a re-inspection, what really happened to each claimed fix; empty on a first visit. */
+  readonly claims: ClaimResult[];
   /** What each item really has wrong with it, in level order. */
   readonly truth: ItemTruth[];
   /** The level with items at their seeded positions; tools measure this one. */
@@ -164,7 +169,14 @@ export class Game {
     this.flashlight.visible = false;
     this.camera.add(this.flashlight, this.flashlight.target);
 
-    this.defects = rollDefects(level, opts.seed, opts.difficulty);
+    const contractor = contractorFor(level.id);
+    if (!contractor) throw new Error(`no contractor for site "${level.id}"`);
+    this.contractor = contractor;
+    const revisit = opts.revisit ?? null;
+    const run = { site: level.id, seed: opts.seed, difficulty: opts.difficulty };
+    const house = houseFor(level, run, revisit, contractor.honesty);
+    this.defects = house.defects;
+    this.claims = house.claims;
     const built = buildLevel(level, { debug: opts.debug ?? false, overrides: defectOverrides(this.defects) });
     this.inspectables = built.inspectables;
     for (const i of built.inspectables) if (i.access) this.doors.add(i.id, i.access);
@@ -180,12 +192,11 @@ export class Game {
     this.truth = built.inspectables.map((i) => ({ id: i.id, violations: violationsOf(built.level, i.def, i.state) }));
     this.scene.add(built.root);
 
-    const contractor = contractorFor(level.id);
-    if (!contractor) throw new Error(`no contractor for site "${level.id}"`);
-    this.contractor = contractor;
     const defective = new Set(this.truth.filter((t) => t.violations.length > 0).map((t) => t.id));
-    this.bribe = rollBribe(opts.seed, defective.size, contractor.greed);
-    const deflectId = rollDeflection(opts.seed, this.truth.map((t) => t.id), defective, contractor.honesty);
+    // A follow-up visit rolls the contractor's envelope and deflection afresh.
+    const rollSeed = rollSeedFor(opts.seed, revisit);
+    this.bribe = rollBribe(rollSeed, defective.size, contractor.greed);
+    const deflectId = rollDeflection(rollSeed, this.truth.map((t) => t.id), defective, contractor.honesty);
     const deflect = built.inspectables.find((i) => i.id === deflectId)?.def.name ?? 'paperwork';
     this.deflectName = deflect.charAt(0).toLowerCase() + deflect.slice(1);
     this.npc = new NpcFigure(contractor.look, level.contractor);
@@ -202,7 +213,11 @@ export class Game {
     this.dialoguePanel = new DialoguePanel(container);
     this.submitDialog = new SubmitDialog(container);
     this.reportScreen = new ReportScreen(container);
-    this.briefing = buildBriefing(level, opts.seed, opts.difficulty);
+    const names = new Map(level.inspectables.map((d) => [d.id, d.name]));
+    this.briefing = buildBriefing(level, opts.seed, opts.difficulty, {
+      visit: visitOf(revisit),
+      recheck: this.claims.map((c) => names.get(c.itemId) ?? c.itemId),
+    });
     this.briefingScreen = new BriefingScreen(container);
     this.updateProgress();
     if (opts.debug) this.hud.setDebugTruth(this.debugTruthLines());
@@ -429,11 +444,13 @@ export class Game {
       tagged: s.tagged,
       total: s.total,
       bribe: this.bribe,
+      reinspection: this.claims.length > 0,
       vars: {
         name: this.contractor.name,
         company: this.contractor.company,
         deflect: this.deflectName,
         amount: `$${this.bribe?.amount ?? 0}`,
+        claims: String(this.claims.length),
       },
     };
   }
@@ -505,7 +522,12 @@ export class Game {
       name: target.def.name,
       trade: FIXTURE_TRADE[target.def.fixture],
       current: this.clipboard.get(target.id),
-      observations: observe(target.state, this.access.isOpen(target.id), this.switches.wasFlipped(target.id)),
+      observations: [
+        ...(this.claims.some((c) => c.itemId === target.id)
+          ? [`Cited last visit. ${this.contractor.name} says it's fixed.`]
+          : []),
+        ...observe(target.state, this.access.isOpen(target.id), this.switches.wasFlipped(target.id)),
+      ],
       readings: this.readings.get(target.id),
       onTag: (tag) => {
         this.clipboard.set(target.id, tag);
@@ -597,6 +619,7 @@ export class Game {
       seed: this.opts.seed,
       difficulty: this.opts.difficulty,
       contractor: { name: this.contractor.name, excuse: (v) => excuseFor(this.contractor, v) },
+      claims: new Map(this.claims.map((c) => [c.itemId, c])),
       onReplay: () => this.opts.onRestart(this.opts.seed),
       onNew: () => this.opts.onRestart(null),
       onTitle: () => this.opts.onTitle(),
@@ -614,6 +637,10 @@ export class Game {
     const b = this.bribe;
     lines.push(b ? `Bribe: $${b.amount} at ${Math.round(b.atProgress * 100)}% tagged` : 'Bribe: none');
     lines.push(`Deflects from: ${this.deflectName}`);
+    for (const c of this.claims) {
+      const what = c.outcome === 'botched' ? `botched (${c.before} → ${c.after})` : c.outcome;
+      lines.push(`Claimed fix, ${names.get(c.itemId) ?? c.itemId}: ${what}`);
+    }
     return lines;
   }
 

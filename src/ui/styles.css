@@ -272,6 +272,10 @@ canvas { display: block; }
 .report-bribe.taken { background: #f6d2c8; color: #7a2716; }
 .report-bribe.declined { background: #d7ecd9; color: #1f5a2e; }
 .report-excuse { margin-top: 0.15rem; font-size: 0.85rem; color: #3b4a63; }
+.report-claim { margin-top: 0.15rem; font-size: 0.85rem; font-weight: 600; }
+.report-claim.claim-fixed { color: #1f5a2e; }
+.report-claim.claim-untouched, .report-claim.claim-botched { color: #7a2716; }
+.briefing-recheck { margin: 0 0 0.7rem; padding-left: 1.2rem; font-size: 0.95rem; }
 
 /* Title: quick play / career */
 .title-modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
@@ -302,6 +306,8 @@ canvas { display: block; }
 @media (max-width: 560px) { .career-offers { grid-template-columns: 1fr; } }
 .career-offer:hover { border-color: #22252a; background: #f2c14e; }
 .career-active { grid-template-columns: 2fr 1fr; }
+.career-followup { border-style: dashed; }
+.career-tag { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #7a2716; }
 @media (max-width: 560px) { .career-active { grid-template-columns: 1fr; } }
 .career-walk { color: #b3361f; }
 .career-walk:hover { border-color: #b3361f; background: #f6d2c8; }

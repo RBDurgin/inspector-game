@@ -61,6 +61,16 @@ export class BriefingScreen {
     const addr = el('p', 'briefing-address', b.address);
     const meta = el('p', 'clipboard-status', `Contractor: ${b.contractor} · seed ${b.seed} · ${b.difficulty}`);
     const scope = el('p', 'briefing-scope', b.scope);
+    const recheck: HTMLElement[] = [];
+    if (b.visit > 1) {
+      const list = el('ul', 'briefing-recheck');
+      for (const name of b.recheck) list.append(el('li', '', name));
+      recheck.push(
+        el('h3', '', `Re-inspection · visit ${b.visit}`),
+        el('p', 'briefing-scope', 'The contractor says these items, cited last visit, are fixed. Check them, and everything else.'),
+        list,
+      );
+    }
 
     const table = document.createElement('table');
     table.className = 'briefing-rooms';
@@ -95,6 +105,7 @@ export class BriefingScreen {
       addr,
       meta,
       scope,
+      ...recheck,
       el('h3', '', 'To inspect'),
       table,
       el('h3', '', 'Note from the contractor'),

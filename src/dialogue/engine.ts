@@ -28,6 +28,8 @@ export function holds(cond: Condition, ctx: DialogueContext, flags: ReadonlySet<
       return ctx.total > 0 && ctx.tagged / ctx.total >= cond.atLeast;
     case 'bribe-ready':
       return bribeReady(ctx.bribe, flags, ctx.tagged, ctx.total);
+    case 'reinspection':
+      return ctx.reinspection;
     case 'not':
       return !holds(cond.cond, ctx, flags);
   }

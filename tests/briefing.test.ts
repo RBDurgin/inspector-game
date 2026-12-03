@@ -6,6 +6,13 @@ import { POINTS } from '../src/scoring/scoring';
 describe('buildBriefing', () => {
   const b = buildBriefing(elmStreet, 42, 'hard');
 
+  it('is a first visit unless told otherwise, and lists the re-check items on a follow-up', () => {
+    expect(b.visit).toBe(1);
+    expect(b.recheck).toEqual([]);
+    const f = buildBriefing(elmStreet, 42, 'hard', { visit: 2, recheck: ['Panel'] });
+    expect(f).toMatchObject({ visit: 2, recheck: ['Panel'] });
+  });
+
   it('carries the level flavor, seed, and difficulty', () => {
     expect(b.address).toBe(elmStreet.name);
     expect(b.permit).toBe(elmStreet.briefing.permit);

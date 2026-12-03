@@ -41,6 +41,10 @@ interface ContractorLines {
   declined: string;
   holding: string;
   returned: string;
+  /** Opens a re-inspection: everything on your list is fixed. May use `{claims}`. */
+  claim: string;
+  /** Their answer when you say you'll check every one. */
+  claimPush: string;
 }
 
 const flag = (f: string, is = true) => ({ kind: 'flag', flag: f, is }) as const;
@@ -66,12 +70,19 @@ function contractorTree(l: ContractorLines): DialogueTree {
     entry: [
       { when: [flag(FLAGS.bribeAccepted)], to: 'holding' },
       { when: [{ kind: 'bribe-ready' }], to: 'bribe' },
+      { when: [{ kind: 'reinspection' }, flag(FLAGS.met, false)], to: 'claim' },
       { when: [flag(FLAGS.met), { kind: 'progress', atLeast: 0.5 }], to: 'late' },
       { when: [flag(FLAGS.met)], to: 'again' },
       { to: 'greet' },
     ],
     nodes: {
       greet: { text: l.greet, effects: [set(FLAGS.met)], choices: menu },
+      claim: {
+        text: l.claim,
+        effects: [set(FLAGS.met)],
+        choices: [{ text: "I'll be checking every one.", next: 'claimPush' }, ...menu],
+      },
+      claimPush: { text: l.claimPush, choices: [{ text: BACK, next: null }] },
       again: { text: l.again, choices: menu },
       late: { text: l.late, choices: menu },
       deflect: {
@@ -142,6 +153,9 @@ const gary: Contractor = {
     declined: "Whoa, whoa, I was kidding! It's... a birthday card. For you. Forget it.",
     holding: 'Something wrong? We had a deal, right?',
     returned: "Fine, fine. Keep your principles. They don't cash, you know.",
+    claim:
+      "Inspector! Welcome back. All {claims} things on your list? Fixed. Every one. My nephew stayed late and everything.",
+    claimPush: "Check away! Fixed means fixed. Mostly means fixed too, if you think about it.",
   }),
   excuses: {
     'E-GFCI': "GFCI? The sink's like six feet away. Six and a half, tops.",
@@ -190,6 +204,8 @@ const dale: Contractor = {
     declined: "Hmph. They don't make inspectors like they used to. Suit yourself.",
     holding: 'We square? Card says PASS, right?',
     returned: "Your loss. Don't expect coffee next time.",
+    claim: "Back for the re-check. {claims} items on your write-up, {claims} items fixed. Sign it and let my crew work.",
+    claimPush: "Forty years, nobody's checked my fixes twice. Go on, then. Waste your afternoon.",
   }),
   excuses: {
     'F-STUD-SPACING': "Sixteen, twenty-four, it's all wood. The drywall won't know.",

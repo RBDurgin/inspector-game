@@ -27,8 +27,10 @@ import {
   isActiveJob,
   nextRank,
   rankFor,
+  startFollowUp,
   startJob,
 } from '../src/career/progress';
+import { MAX_VISITS, followUpPay } from '../src/career/reinspect';
 import { SITE_IDS } from '../src/data/levels';
 import type { Grade } from '../src/scoring/scoring';
 
@@ -298,12 +300,16 @@ function firstSeed(ok: (seed: number) => boolean): number {
 describe('career forfeits', () => {
   /** A v1 save: no job in progress, no no-show flag on its records. */
   function v1Save(p: CareerProfile): string {
-    const { activeJob: _a, ...rest } = p;
-    return JSON.stringify({ ...rest, version: 1, history: p.history.map(({ noShow: _n, ...r }) => r) });
+    const { activeJob: _a, followUp: _f, ...rest } = p;
+    return JSON.stringify({
+      ...rest,
+      version: 1,
+      history: p.history.map(({ noShow: _n, visit: _v, followUp: _b, ...r }) => r),
+    });
   }
 
   it('migrates a v1 save to the current version unchanged in substance', () => {
-    expect(PROFILE_VERSION).toBe(2);
+    expect(PROFILE_VERSION).toBe(3);
     const p = playedProfile();
     expect(parseProfile(v1Save(p), 3)).toEqual(p);
     expect(parseProfile(v1Save(p), 3, MIGRATIONS).activeJob).toBeNull();
@@ -322,7 +328,7 @@ describe('career forfeits', () => {
   it('starts a job only when none is in progress', () => {
     const p = newProfile(1);
     const a = startJob(p, job({ seed: 5 }));
-    expect(a.activeJob).toEqual({ site: 'elm-street', seed: 5, difficulty: 'normal', pay: 400 });
+    expect(a.activeJob).toEqual({ site: 'elm-street', seed: 5, difficulty: 'normal', pay: 400, revisit: null });
     expect(p.activeJob).toBeNull();
     expect(startJob(a, job({ seed: 6 }))).toBe(a);
     expect(isActiveJob(a, job({ seed: 5, pay: 1 }))).toBe(true);
@@ -358,5 +364,101 @@ describe('career forfeits', () => {
     let p = applyResult(newProfile(1), job({ seed: 11 }), score('A'), { amount: 300, accepted: true });
     for (let seed = 100; p.openBribes.length > 0; seed++) p = forfeitJob(startJob(p, job({ seed })));
     expect(p.history.some((r) => r.noShow && (r.audits.length > 0 || r.cleared.length > 0))).toBe(true);
+  });
+});
+
+describe('re-inspections', () => {
+  /** A scored report: FAIL on a defective house, with items `a` and `b` cited correctly and `c` missed. */
+  const failed = (verdict: 'pass' | 'fail' = 'fail', correctVerdict: 'pass' | 'fail' = 'fail') => ({
+    ...score('B'),
+    verdict,
+    correctVerdict,
+    items: [
+      { id: 'a', outcome: 'correct' as const },
+      { id: 'b', outcome: 'correct' as const },
+      { id: 'c', outcome: 'missed' as const },
+    ],
+  });
+
+  /** A v2 save: no follow-up, and no visit numbers on records or the job in progress. */
+  function v2Save(p: CareerProfile): string {
+    const { followUp: _f, ...rest } = p;
+    const activeJob = p.activeJob && (({ revisit: _r, ...j }) => j)(p.activeJob);
+    return JSON.stringify({
+      ...rest,
+      activeJob,
+      version: 2,
+      history: p.history.map(({ visit: _v, followUp: _b, ...r }) => r),
+    });
+  }
+
+  it('migrates a v2 save', () => {
+    const p = startJob(playedProfile(), job({ seed: 77 }));
+    expect(parseProfile(v2Save(p), 3)).toEqual(p);
+    expect(parseProfile(v2Save(playedProfile()), 3)).toEqual(playedProfile());
+  });
+
+  it('books a follow-up after a correct FAIL, with the correct citations as claims', () => {
+    const a = startJob(newProfile(1), job({ seed: 5, pay: 450 }));
+    const done = applyResult(a, a.activeJob!, failed(), null);
+    expect(done.followUp).toEqual({
+      site: 'elm-street',
+      seed: 5,
+      difficulty: 'normal',
+      pay: followUpPay(450),
+      revisit: { fromJob: 1, claims: [['a', 'b']] },
+    });
+    expect(done.history.at(-1)).toMatchObject({ visit: 1, followUp: true });
+    expect(describeRecord(done.history.at(-1)!).join(' ')).toMatch(/Follow-up visit booked/);
+    expect(parseProfile(serialize(done), 3)).toEqual(done);
+  });
+
+  it('books nothing after a PASS, a wrong FAIL, a no-show, or a score without items', () => {
+    for (const s of [failed('pass'), failed('fail', 'pass'), score('A')]) {
+      expect(applyResult(newProfile(1), job(), s, null).followUp).toBeNull();
+    }
+    expect(forfeitJob(startJob(newProfile(1), job())).followUp).toBeNull();
+  });
+
+  it('takes the follow-up as the job in progress, and passes it up for another job', () => {
+    const booked = applyResult(newProfile(1), job({ seed: 5 }), failed(), null);
+    const taken = startFollowUp(booked);
+    expect(taken.activeJob).toEqual(booked.followUp);
+    expect(taken.followUp).toBeNull();
+    expect(startFollowUp(taken)).toBe(taken);
+    expect(startFollowUp(newProfile(1))).toEqual(newProfile(1));
+    expect(startJob(booked, job({ seed: 9 })).followUp).toBeNull();
+    // The same house on a different visit is a different job.
+    expect(isActiveJob(taken, job({ seed: 5 }))).toBe(false);
+    expect(isActiveJob(taken, taken.activeJob!)).toBe(true);
+  });
+
+  it('chains visits up to the cap and records each visit', () => {
+    let p = applyResult(newProfile(1), job({ seed: 5, pay: 1000 }), failed(), null);
+    for (let visit = 2; visit <= MAX_VISITS; visit++) {
+      p = startFollowUp(p);
+      expect(p.activeJob!.revisit!.claims).toHaveLength(visit - 1);
+      p = applyResult(p, p.activeJob!, failed(), null);
+      const r = p.history.at(-1)!;
+      expect(r.visit).toBe(visit);
+      expect(describeRecord(r)[0]).toMatch(new RegExp(`visit ${visit}`));
+    }
+    expect(p.followUp).toBeNull();
+    expect(p.history.at(-1)!.followUp).toBe(false);
+    expect(p.history.at(-1)!.pay).toBe(Math.round(followUpPay(followUpPay(1000)) * GRADE_PAY.B));
+  });
+
+  it('rejects a bad follow-up or revisit', () => {
+    const booked = applyResult(newProfile(1), job({ seed: 5 }), failed(), null);
+    const f = booked.followUp!;
+    for (const bad of [
+      { ...f, revisit: null },
+      { ...f, revisit: { fromJob: 0, claims: [['a']] } },
+      { ...f, revisit: { fromJob: 1, claims: [] } },
+      { ...f, revisit: { fromJob: 1, claims: [[]] } },
+      { ...f, revisit: { fromJob: 1, claims: Array.from({ length: MAX_VISITS }, () => ['a']) } },
+    ]) {
+      expect(parseProfile(JSON.stringify({ ...booked, followUp: bad }), 3)).toEqual(newProfile(3));
+    }
   });
 });

@@ -2,8 +2,9 @@
 // piece of the career.
 import type { Grade } from '../scoring/scoring';
 import { DIFFICULTIES, type Difficulty } from '../scoring/seed';
+import { MAX_VISITS, type Revisit } from './reinspect';
 
-export const PROFILE_VERSION = 2;
+export const PROFILE_VERSION = 3;
 
 export type Rank = 'trainee' | 'inspector' | 'senior' | 'chief';
 export const RANKS: readonly Rank[] = ['trainee', 'inspector', 'senior', 'chief'];
@@ -67,6 +68,10 @@ export interface JobRecord {
   cashDelta: number;
   /** Walked off the job before submitting a report: filed as an F with no fee. */
   noShow: boolean;
+  /** 1 for a first inspection, 2+ for a re-inspection of the same house. */
+  visit: number;
+  /** This visit booked a follow-up (a correct FAIL with something cited correctly). */
+  followUp: boolean;
 }
 
 /** The job taken from the desk and not yet filed (the same fields as a desk offer). */
@@ -75,6 +80,8 @@ export interface ActiveJob {
   seed: number;
   difficulty: Difficulty;
   pay: number;
+  /** Set on a re-inspection: which job it follows up and what was claimed fixed. Null on a first visit. */
+  revisit: Revisit | null;
 }
 
 /** A kept envelope that an audit can still find. */
@@ -97,6 +104,8 @@ export interface CareerProfile {
   openBribes: OpenBribe[];
   /** The job in progress: set when one is taken, cleared when it's filed or forfeited. */
   activeJob: ActiveJob | null;
+  /** A re-inspection booked by the last job, offered on the next desk only (its `revisit` is always set). */
+  followUp: ActiveJob | null;
 }
 
 export const HISTORY_MAX = 25;
@@ -113,6 +122,7 @@ export function newProfile(seed: number, name = DEFAULT_NAME): CareerProfile {
     history: [],
     openBribes: [],
     activeJob: null,
+    followUp: null,
   };
 }
 
@@ -134,6 +144,15 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
     ...o,
     activeJob: null,
     history: Array.isArray(o.history) ? o.history.map((r: unknown) => (isObj(r) ? { ...r, noShow: false } : r)) : o.history,
+  }),
+  // v3: re-inspections. No follow-up booked, every record a first visit, and a job in progress a first visit.
+  2: (o) => ({
+    ...o,
+    followUp: null,
+    activeJob: isObj(o.activeJob) ? { ...o.activeJob, revisit: null } : o.activeJob,
+    history: Array.isArray(o.history)
+      ? o.history.map((r: unknown) => (isObj(r) ? { ...r, visit: 1, followUp: false } : r))
+      : o.history,
   }),
 };
 
@@ -182,7 +201,8 @@ function validProfile(o: Record<string, unknown>): o is Record<string, unknown> 
     o.history.every(validRecord) &&
     Array.isArray(o.openBribes) &&
     o.openBribes.every((b) => isObj(b) && isInt(b.job) && b.job >= 1 && isInt(b.amount) && b.amount > 0) &&
-    (o.activeJob === null || validActiveJob(o.activeJob))
+    (o.activeJob === null || validActiveJob(o.activeJob)) &&
+    (o.followUp === null || (validActiveJob(o.followUp) && (o.followUp as ActiveJob).revisit !== null))
   );
 }
 
@@ -193,7 +213,20 @@ function validActiveJob(j: unknown): boolean {
     isUint32(j.seed) &&
     DIFFICULTIES.includes(j.difficulty as Difficulty) &&
     isInt(j.pay) &&
-    j.pay >= 0
+    j.pay >= 0 &&
+    (j.revisit === null || validRevisit(j.revisit))
+  );
+}
+
+function validRevisit(r: unknown): boolean {
+  return (
+    isObj(r) &&
+    isInt(r.fromJob) &&
+    r.fromJob >= 1 &&
+    Array.isArray(r.claims) &&
+    r.claims.length >= 1 &&
+    r.claims.length < MAX_VISITS &&
+    r.claims.every((c) => Array.isArray(c) && c.length > 0 && c.every((id) => typeof id === 'string'))
   );
 }
 
@@ -221,7 +254,11 @@ function validRecord(r: unknown): boolean {
     isRank(r.rankBefore) &&
     isRank(r.rankAfter) &&
     isInt(r.cashDelta) &&
-    typeof r.noShow === 'boolean'
+    typeof r.noShow === 'boolean' &&
+    isInt(r.visit) &&
+    r.visit >= 1 &&
+    r.visit <= MAX_VISITS &&
+    typeof r.followUp === 'boolean'
   );
 }
 

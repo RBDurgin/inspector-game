@@ -26,6 +26,16 @@ export interface Briefing {
   difficulty: Difficulty;
   /** How the report is scored, one rule per line. */
   scoring: string[];
+  /** 1 for a first inspection, 2+ for a re-inspection. */
+  visit: number;
+  /** On a re-inspection: the items the contractor claims to have fixed since the last visit. */
+  recheck: string[];
+}
+
+/** What a follow-up visit adds to the work order. */
+export interface BriefingVisit {
+  visit: number;
+  recheck: readonly string[];
 }
 
 const signed = (n: number): string => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -41,7 +51,12 @@ export function scoringRules(): string[] {
 }
 
 /** Throws if an inspectable isn't inside any room (a level data bug). */
-export function buildBriefing(level: LevelDef, seed: number, difficulty: Difficulty): Briefing {
+export function buildBriefing(
+  level: LevelDef,
+  seed: number,
+  difficulty: Difficulty,
+  visit: BriefingVisit = { visit: 1, recheck: [] },
+): Briefing {
   const zero = (): Record<Trade, number> => ({ framing: 0, electrical: 0, plumbing: 0 });
   const counts = new Map(level.rooms.map((r) => [r.id, zero()]));
   for (const def of level.inspectables) {
@@ -61,5 +76,7 @@ export function buildBriefing(level: LevelDef, seed: number, difficulty: Difficu
     seed,
     difficulty,
     scoring: scoringRules(),
+    visit: visit.visit,
+    recheck: [...visit.recheck],
   };
 }

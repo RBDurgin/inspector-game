@@ -7,7 +7,8 @@ const ctx = (over: Partial<DialogueContext> = {}): DialogueContext => ({
   tagged: 0,
   total: 10,
   bribe: null,
-  vars: { name: 'Gary', company: 'G Co.', deflect: 'panel', amount: '$500' },
+  reinspection: false,
+  vars: { name: 'Gary', company: 'G Co.', deflect: 'panel', amount: '$500', claims: '3' },
   ...over,
 });
 
@@ -34,6 +35,8 @@ describe('conditions and effects', () => {
     expect(holds({ kind: 'flag', flag: 'x', is: false }, ctx(), new Set(['x']))).toBe(false);
     expect(holds({ kind: 'house-defective' }, ctx({ defectCount: 0 }), none)).toBe(false);
     expect(holds({ kind: 'house-defective', is: false }, ctx({ defectCount: 0 }), none)).toBe(true);
+    expect(holds({ kind: 'reinspection' }, ctx(), none)).toBe(false);
+    expect(holds({ kind: 'reinspection' }, ctx({ reinspection: true }), none)).toBe(true);
     expect(holds({ kind: 'progress', atLeast: 0.5 }, ctx({ tagged: 4 }), none)).toBe(false);
     expect(holds({ kind: 'progress', atLeast: 0.5 }, ctx({ tagged: 5 }), none)).toBe(true);
     expect(holds({ kind: 'not', cond: { kind: 'progress', atLeast: 0.5 } }, ctx({ tagged: 5 }), none)).toBe(false);

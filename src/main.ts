@@ -7,9 +7,11 @@ import { Sfx } from './audio/Sfx';
 import { TitleScreen } from './ui/titleScreen';
 import { CareerScreen } from './ui/careerScreen';
 import { contractorFor } from './data/contractors';
-import { cleanName, RANK_INFO } from './career/profile';
-import { nextJobs, type JobOffer } from './career/jobs';
-import { applyResult, describeRecord, forfeitJob, isActiveJob, startJob } from './career/progress';
+import { cleanName, RANK_INFO, type ActiveJob } from './career/profile';
+import { nextJobs } from './career/jobs';
+import { applyResult, describeRecord, forfeitJob, isActiveJob, startFollowUp, startJob } from './career/progress';
+import { visitOf } from './career/reinspect';
+import type { DeskOffer } from './ui/careerScreen';
 import { clearProfile, loadProfile, saveProfile } from './career/storage';
 
 const setup = parseRunSetup(window.location.search);
@@ -18,7 +20,7 @@ const sfx = new Sfx();
 const siteName = (id: string): string => siteById(id)?.name ?? id;
 
 /** Builds the seeded house at the chosen site and opens its work order. A career job also files its result. */
-function launch(run: Run, job: JobOffer | null = null): void {
+function launch(run: Run, job: ActiveJob | null = null): void {
   const level = siteById(run.site) ?? siteById(DEFAULT_SITE_ID)!;
   // Put the run in the address bar (without the skip-title flag), so a refresh or a shared link shows this house.
   // A career run keeps `career=1`, so a refresh lands back on the desk, where the job is still in progress.
@@ -27,6 +29,7 @@ function launch(run: Run, job: JobOffer | null = null): void {
     debug: setup.debug,
     seed: run.seed,
     difficulty: run.difficulty,
+    revisit: job?.revisit ?? null,
     sfx,
     // The report's buttons reload the page: same seed, or a new one, at the same site and difficulty, skipping
     // the title.
@@ -65,6 +68,17 @@ function launch(run: Run, job: JobOffer | null = null): void {
 const deskContractor = (site: string): string =>
   siteById(site)?.briefing.contractor ?? contractorFor(site)?.company ?? '';
 
+/** A job as the desk shows it. */
+function deskOffer(offer: ActiveJob | Run & { pay: number }): DeskOffer {
+  const revisit = 'revisit' in offer ? offer.revisit : null;
+  return {
+    offer,
+    siteName: siteName(offer.site),
+    contractor: deskContractor(offer.site),
+    ...(revisit ? { revisit: { visit: visitOf(revisit), recheck: revisit.claims.at(-1)!.length } } : {}),
+  };
+}
+
 function openCareer(): void {
   window.history.replaceState(null, '', careerSearch(window.location.search, true) + window.location.hash);
   const profile = loadProfile();
@@ -72,23 +86,19 @@ function openCareer(): void {
   saveProfile(profile);
   new CareerScreen(document.body, {
     profile,
-    offers: nextJobs(profile, SITE_IDS).map((offer) => ({
-      offer,
-      siteName: siteName(offer.site),
-      contractor: deskContractor(offer.site),
-    })),
-    active: profile.activeJob
-      ? {
-          offer: profile.activeJob,
-          siteName: siteName(profile.activeJob.site),
-          contractor: deskContractor(profile.activeJob.site),
-        }
-      : null,
+    offers: nextJobs(profile, SITE_IDS).map(deskOffer),
+    active: profile.activeJob ? deskOffer(profile.activeJob) : null,
+    followUp: profile.followUp ? deskOffer(profile.followUp) : null,
     siteName,
     sfx,
     // Taking a job writes it into the profile first, so walking away from it later is a no-show, not a free look.
     onTake: (offer) => {
       const next = startJob(loadProfile(), offer);
+      saveProfile(next);
+      if (next.activeJob) launch(next.activeJob, next.activeJob);
+    },
+    onTakeFollowUp: () => {
+      const next = startFollowUp(loadProfile());
       saveProfile(next);
       if (next.activeJob) launch(next.activeJob, next.activeJob);
     },

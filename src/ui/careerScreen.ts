@@ -11,6 +11,8 @@ export interface DeskOffer {
   offer: JobOffer;
   siteName: string;
   contractor: string;
+  /** A re-inspection: which visit, and how many items the contractor claims to have fixed. */
+  revisit?: { visit: number; recheck: number };
 }
 
 export interface CareerRequest {
@@ -18,10 +20,14 @@ export interface CareerRequest {
   offers: readonly DeskOffer[];
   /** The job taken and not yet filed: the desk offers only resuming it or walking away. */
   active: DeskOffer | null;
+  /** The re-inspection booked by the last job, shown first among the offers. */
+  followUp: DeskOffer | null;
   siteName: (id: string) => string;
   sfx: Sfx;
   /** Called from a click or key press, so it may unlock audio and request pointer lock. */
   onTake: (offer: JobOffer) => void;
+  /** Takes the booked re-inspection. */
+  onTakeFollowUp: () => void;
   /** Walks off the job in progress (filed as a no-show). */
   onForfeit: () => void;
   onRename: (name: string) => void;
@@ -117,11 +123,12 @@ export class CareerScreen {
       head.append(el('kbd', '', '1'), ` Resume: ${a.siteName}`);
       resume.append(
         head,
+        ...(a.revisit ? [el('span', 'career-tag', `Re-inspection · visit ${a.revisit.visit}`)] : []),
         el('span', 'title-diff-blurb', `${DIFFICULTY_PRESETS[a.offer.difficulty].label} · ${a.contractor}`),
         el('span', 'career-pay', money(a.offer.pay)),
         el('span', 'title-diff-detail', `Seed ${a.offer.seed} · same house, tags start over`),
       );
-      resume.addEventListener('click', () => this.take(a.offer));
+      resume.addEventListener('click', () => this.take(a));
       const walk = el('button', 'title-diff career-walk');
       walk.type = 'button';
       walk.append(
@@ -140,21 +147,27 @@ export class CareerScreen {
     } else {
       parts.push(el('h3', '', 'Jobs on your desk'));
       const offers = el('div', 'career-offers');
-      req.offers.forEach((o, i) => {
-        const b = el('button', 'title-diff career-offer');
+      this.cards().forEach((o, i) => {
+        const b = el('button', `title-diff career-offer${o.revisit ? ' career-followup' : ''}`);
         b.type = 'button';
         const head = el('span', 'title-diff-head');
         head.append(el('kbd', '', String(i + 1)), ` ${o.siteName}`);
         b.append(
           head,
+          ...(o.revisit
+            ? [el('span', 'career-tag', `Re-inspection · visit ${o.revisit.visit} · ${o.revisit.recheck} to re-check`)]
+            : []),
           el('span', 'title-diff-blurb', `${DIFFICULTY_PRESETS[o.offer.difficulty].label} · ${o.contractor}`),
           el('span', 'career-pay', money(o.offer.pay)),
-          el('span', 'title-diff-detail', `Seed ${o.offer.seed}`),
+          el('span', 'title-diff-detail', o.revisit ? 'The same house, after the fixes' : `Seed ${o.offer.seed}`),
         );
-        b.addEventListener('click', () => this.take(o.offer));
+        b.addEventListener('click', () => this.take(o));
         offers.append(b);
       });
       parts.push(offers);
+      if (req.followUp) {
+        parts.push(el('p', 'title-hint', 'The re-inspection is only on offer now: take another job and someone else gets sent.'));
+      }
     }
 
     if (p.history.length > 1) {
@@ -164,7 +177,11 @@ export class CareerScreen {
         const li = el('li', '');
         li.append(
           el('span', `career-grade grade-${r.grade}`, r.grade),
-          el('span', '', `#${r.no} ${req.siteName(r.site)} · ${r.difficulty}${r.noShow ? ' · no-show' : ''}`),
+          el(
+            'span',
+            '',
+            `#${r.no} ${req.siteName(r.site)} · ${r.difficulty}${r.visit > 1 ? ` · re-inspection ${r.visit}` : ''}${r.noShow ? ' · no-show' : ''}`,
+          ),
           el('span', 'career-hist-num', `${signed(r.repDelta)} rep · ${signed(r.cashDelta)} $`),
         );
         if (r.audits.length) li.classList.add('audited');
@@ -196,11 +213,17 @@ export class CareerScreen {
     window.addEventListener('keydown', this.onKey);
   }
 
-  private take(offer: JobOffer): void {
+  /** The offer cards, the booked re-inspection first. */
+  private cards(): DeskOffer[] {
+    return this.req.followUp ? [this.req.followUp, ...this.req.offers] : [...this.req.offers];
+  }
+
+  private take(o: DeskOffer): void {
     if (!this.finish()) return;
     this.req.sfx.unlock();
     this.req.sfx.play('stamp');
-    this.req.onTake(offer);
+    if (o === this.req.followUp) this.req.onTakeFollowUp();
+    else this.req.onTake(o.offer);
   }
 
   /** Leaves the desk; false if it already left. */
@@ -215,8 +238,8 @@ export class CareerScreen {
   private readonly onKey = (e: KeyboardEvent): void => {
     if (e.target instanceof HTMLInputElement) return;
     const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
-    const o = this.req.active ? (i === 0 ? this.req.active : undefined) : this.req.offers[i];
-    if (o) this.take(o.offer);
+    const o = this.req.active ? (i === 0 ? this.req.active : undefined) : this.cards()[i];
+    if (o) this.take(o);
   };
 }
 

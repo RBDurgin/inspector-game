@@ -40,7 +40,8 @@ describe('the shared conversation', () => {
     tagged: 0,
     total: 10,
     bribe: { amount: 450, atProgress: 0.5 },
-    vars: { name: 'Gary', company: gary.company, deflect: 'electrical panel', amount: '$450' },
+    reinspection: false,
+    vars: { name: 'Gary', company: gary.company, deflect: 'electrical panel', amount: '$450', claims: '3' },
     ...over,
   });
   const pick = (c: DialogueContext, s: ReturnType<typeof start>, label: RegExp) => {
@@ -56,6 +57,22 @@ describe('the shared conversation', () => {
     const d = pick(c, s, /know about/);
     expect(view(gary.tree, d, c)!.text).toMatch(/electrical panel/);
     expect(start(gary.tree, c, d.flags).nodeId).toBe('again');
+  });
+
+  it('opens a re-inspection on the claimed fixes, once', () => {
+    for (const c of CONTRACTORS) {
+      const cx = ctx({ reinspection: true, vars: { ...ctx().vars, name: c.name, claims: '4' } });
+      const s = start(c.tree, cx, new Set());
+      expect(s.nodeId).toBe('claim');
+      expect(view(c.tree, s, cx)!.text).toMatch(/4/);
+      expect(s.flags.has(FLAGS.met)).toBe(true);
+      const pushed = choose(c.tree, s, cx, 0);
+      expect(pushed.nodeId).toBe('claimPush');
+      expect(start(c.tree, cx, pushed.flags).nodeId).toBe('again');
+    }
+    // Not on a first visit, and the bribe still comes first.
+    expect(start(gary.tree, ctx(), new Set()).nodeId).toBe('greet');
+    expect(start(gary.tree, ctx({ reinspection: true, tagged: 5 }), new Set()).nodeId).toBe('bribe');
   });
 
   it('offers the bribe late, once; taking it then handing it back', () => {

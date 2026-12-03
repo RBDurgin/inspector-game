@@ -4,6 +4,7 @@ import { mulberry32, streamSeed } from '../scoring/seed';
 import type { BribeResult, Grade, ReportScore } from '../scoring/scoring';
 import type { Difficulty } from '../scoring/seed';
 import type { JobOffer } from './jobs';
+import { claimsAfter, followUpPay, visitOf, type VisitResult } from './reinspect';
 import {
   HISTORY_MAX,
   RANK_INFO,
@@ -44,8 +45,11 @@ export const AUDIT = {
 
 const AUDIT_SALT = 0xa0d1;
 
-/** The job's result, as the career needs it. */
-export type JobScore = Pick<ReportScore, 'grade' | 'total' | 'max'>;
+/**
+ * The job's result, as the career needs it. The verdict and items, when given, decide whether the house gets a
+ * follow-up visit.
+ */
+export type JobScore = Pick<ReportScore, 'grade' | 'total' | 'max'> & Partial<VisitResult>;
 
 export function clampRep(r: number): number {
   return Math.min(REPUTATION.max, Math.max(REPUTATION.min, Math.round(r)));
@@ -74,10 +78,19 @@ export function auditFinds(jobSeed: number, jobNo: number, bribe: OpenBribe): bo
   return rng() < AUDIT.chance;
 }
 
-/** Whether `job` is the profile's job in progress (same site, seed, and difficulty). */
-export function isActiveJob(profile: CareerProfile, job: Pick<ActiveJob, 'site' | 'seed' | 'difficulty'>): boolean {
+/** Whether `job` is the profile's job in progress (same site, seed, difficulty, and visit). */
+export function isActiveJob(
+  profile: CareerProfile,
+  job: Pick<ActiveJob, 'site' | 'seed' | 'difficulty'> & Partial<Pick<ActiveJob, 'revisit'>>,
+): boolean {
   const a = profile.activeJob;
-  return a !== null && a.site === job.site && a.seed === job.seed && a.difficulty === job.difficulty;
+  return (
+    a !== null &&
+    a.site === job.site &&
+    a.seed === job.seed &&
+    a.difficulty === job.difficulty &&
+    visitOf(a.revisit) === visitOf(job.revisit ?? null)
+  );
 }
 
 /**
@@ -87,7 +100,14 @@ export function isActiveJob(profile: CareerProfile, job: Pick<ActiveJob, 'site' 
 export function startJob(profile: CareerProfile, job: JobOffer): CareerProfile {
   if (profile.activeJob) return profile;
   const { site, seed, difficulty, pay } = job;
-  return { ...profile, activeJob: { site, seed, difficulty, pay } };
+  // Taking another job passes up the follow-up: someone else gets sent.
+  return { ...profile, activeJob: { site, seed, difficulty, pay, revisit: null }, followUp: null };
+}
+
+/** Takes the booked re-inspection: it becomes the job in progress. Unchanged if none is booked or one is running. */
+export function startFollowUp(profile: CareerProfile): CareerProfile {
+  if (profile.activeJob || !profile.followUp) return profile;
+  return { ...profile, activeJob: profile.followUp, followUp: null };
 }
 
 /**
@@ -107,7 +127,7 @@ export function forfeitJob(profile: CareerProfile): CareerProfile {
  */
 export function applyResult(
   profile: CareerProfile,
-  job: JobOffer,
+  job: JobOffer | ActiveJob,
   score: JobScore,
   bribe: BribeResult | null,
 ): CareerProfile {
@@ -116,7 +136,7 @@ export function applyResult(
 
 function fileJob(
   profile: CareerProfile,
-  job: ActiveJob,
+  job: JobOffer | ActiveJob,
   score: JobScore,
   bribe: BribeResult | null,
   noShow: boolean,
@@ -146,6 +166,21 @@ function fileJob(
   const reputation = clampRep(profile.reputation + rawRep);
   const rank = rankFor(profile.rank, reputation);
 
+  const revisit = 'revisit' in job ? job.revisit : null;
+  const claims =
+    !noShow && score.verdict && score.correctVerdict && score.items
+      ? claimsAfter({ verdict: score.verdict, correctVerdict: score.correctVerdict, items: score.items }, revisit)
+      : null;
+  const followUp: ActiveJob | null = claims
+    ? {
+        site: job.site,
+        seed: job.seed,
+        difficulty: job.difficulty,
+        pay: followUpPay(job.pay),
+        revisit: { fromJob: revisit?.fromJob ?? no, claims: [...(revisit?.claims ?? []), claims] },
+      }
+    : null;
+
   const record: JobRecord = {
     no,
     site: job.site,
@@ -164,6 +199,8 @@ function fileJob(
     rankAfter: rank,
     cashDelta: cash - profile.cash,
     noShow,
+    visit: visitOf(revisit),
+    followUp: followUp !== null,
   };
   return {
     ...profile,
@@ -174,6 +211,7 @@ function fileJob(
     history: [...profile.history, record].slice(-HISTORY_MAX),
     openBribes: open,
     activeJob: null,
+    followUp,
   };
 }
 
@@ -185,6 +223,8 @@ export function describeRecord(r: JobRecord): string[] {
   const lines = r.noShow
     ? [`No-show: walked off the job before filing a report. No fee · reputation ${signed(r.repDelta)}`]
     : [`Fee ${money(r.pay)} · reputation ${signed(r.repDelta)}`];
+  if (r.visit > 1) lines.unshift(`Re-inspection, visit ${r.visit}.`);
+  if (r.followUp) lines.push('Follow-up visit booked: the contractor will call when the fixes are in.');
   if (r.bribeKept > 0) lines.push(`Envelope pocketed: ${money(r.bribeKept)}. It stays on the books for ${AUDIT.window} jobs.`);
   if (r.bribeDeclined) lines.push(`Turned down an envelope (+${DECLINE_REP} reputation).`);
   for (const a of r.audits) {

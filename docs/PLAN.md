@@ -483,14 +483,40 @@ derived from props and layout. One commit per milestone.
    grind), and toasts when nothing changes. **Tests:** `tests/switches.test.ts` (rooms per switch, one switch per
    room, the board's flips, prompts, observe lines, the lever) and `E-SWITCH` in the truth tests.
 
+19. **M18 Re-inspections** ✅: a career house you correctly fail comes back for a follow-up visit, where the
+   contractor claims to have fixed everything you cited. Done. **Pure** (`career/reinspect.ts`): a `Revisit
+   { fromJob, claims }` holds the item ids claimed fixed after each earlier visit (`visitOf` = claims + 1, up to
+   `MAX_VISITS` = 3). `claimsAfter(result, revisit)` books a follow-up only after a FAIL on a defective house, before
+   the last visit, and claims only the items scored **correct**: a wrong-cite means the contractor "fixed" the wrong
+   thing, and missed defects were never on the list, so both stay. `houseFor(level, run, revisit, honesty)` rebuilds
+   the house: `rollDefects`, then each round of claims on its own stream (`streamSeed(seed, FIX_SALT + k)`). A claimed
+   fix is real with `fixChance` = 0.35 + 0.5 × honesty (Gary 0.70, Dale 0.63); otherwise it's **botched** into
+   another of the item's own candidate defects (chance 0.35, when it has one) or left **untouched**. Unclaimed items
+   don't change, and no item gets two defects, so truth stays exact (a test checks the placed truth on every site).
+   Nothing but the claim lists is saved. The follow-up pays `REINSPECT_PAY` (60%) of the visit before it, and
+   `rollSeedFor` gives each visit its own envelope and deflection rolls. **Profile v3:** `ActiveJob.revisit`
+   (null on a first visit), `CareerProfile.followUp` (an `ActiveJob` with `revisit` set), and `JobRecord.visit` /
+   `followUp`. `MIGRATIONS[2]` gives v2 saves none. Filing books the follow-up, and `startFollowUp` takes it.
+   **Decision:** it's on the next desk only. Taking another job (`startJob`) passes it up, and so does a no-show.
+   `isActiveJob` also matches the visit. **Dialogue:** a `reinspection` condition and a `{claims}` placeholder; on
+   a follow-up the first talk opens on `claim` ("All {claims} things on your list? Fixed."), with a `claimPush`
+   answer. The bribe still comes first when it's ready. **UI:** the desk shows the follow-up as card 1 ("Re-inspection
+   · visit N · k to re-check"; dashed), and Resume and the history show the visit too. The work order lists the
+   items to re-check. The clipboard notes "Cited last visit. Gary says it's fixed." Each claimed item on the report
+   says whether it was really fixed, never touched, or botched (and into what). `?debug=1` lists the claim
+   outcomes. **Tests:** `tests/reinspect.test.ts` (claims gating and the visit cap, fees, roll seeds, `houseFor`
+   determinism, outcomes matching the defects, botches only into the item's candidates, the fix rate against
+   `fixChance`, a third visit built on the second, and placed truth on every site); career tests for the v2 → v3
+   migration, booking, passing up, `startFollowUp`, chaining to the cap with its fees, and rejecting a bad revisit;
+   the `reinspection` condition and every contractor's claim opener; and the briefing's re-check list.
+
 ### v3 later
 - **Art:** GLTF models for fixtures, the contractor, and props (the meshes still build from boxes).
 - **More sites:** a commercial tenant fit-out, a multi-unit building, a renovation with mixed old and new work, and
   more trades (HVAC, roofing, insulation and energy code).
 - **Stairs and levels with gravity:** multi-story houses, stair rules (rise, run, headroom, guards), and a real
   vertical controller instead of a flat floor with low ceilings.
-- **More dialogue:** contractors who react to what you've tagged, re-inspections where they claim a fix, and
-  voices with per-emotion pitch.
+- **More dialogue:** contractors who react to what you've tagged, and voices with per-emotion pitch.
 - **Balance tooling:** a debug page that shows each site's tool share, trade mix, and bribe odds per difficulty,
   instead of reading them from tests.
 

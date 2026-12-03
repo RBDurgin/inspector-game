@@ -4,6 +4,7 @@ import { tradeChip } from './tradeChip';
 import { tagLabel } from '../inspection/clipboardView';
 import type { Difficulty } from '../scoring/seed';
 import type { ItemResult, Outcome, ReportScore } from '../scoring/scoring';
+import type { ClaimResult } from '../career/reinspect';
 
 export interface ReportRequest {
   score: ReportScore;
@@ -14,6 +15,8 @@ export interface ReportRequest {
   difficulty: Difficulty;
   /** The site's contractor: their name, and their excuse for a violation. */
   contractor: { name: string; excuse: (violationId: string) => string };
+  /** On a re-inspection: what really happened to each fix the contractor claimed, by item id. */
+  claims?: ReadonlyMap<string, ClaimResult>;
   onReplay: () => void;
   onNew: () => void;
   onTitle: () => void;
@@ -71,6 +74,24 @@ function bribeLine(s: ReportScore, from: string): HTMLElement | null {
 
 const signed = (n: number): string => (n > 0 ? `+${n}` : String(n));
 
+const violationName = (id: string | null): string => {
+  if (!id) return '';
+  const v = getViolation(id);
+  return v ? `${v.section} ${v.title}` : id;
+};
+
+/** One line on what happened to a claimed fix. */
+export function claimLine(c: ClaimResult): string {
+  switch (c.outcome) {
+    case 'fixed':
+      return 'Claimed fixed: really fixed. ✔';
+    case 'untouched':
+      return 'Claimed fixed: never touched.';
+    case 'botched':
+      return `Claimed fixed: botched. Now ${violationName(c.after)}.`;
+  }
+}
+
 export class ReportScreen {
   private readonly el: HTMLDivElement;
 
@@ -120,6 +141,8 @@ export class ReportScreen {
           }).join('; ')
         : 'Compliant';
       li.append(el('div', 'option-desc', `You: ${tagLabel(r.tag)} · Truth: ${truth}`));
+      const claim = req.claims?.get(r.id);
+      if (claim) li.append(el('div', `report-claim claim-${claim.outcome}`, claimLine(claim)));
       const quip = quipFor(r);
       if (quip) li.append(el('div', 'report-quip', `“${quip}”`));
       const caught = caughtViolation(r);

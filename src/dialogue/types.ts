@@ -15,7 +15,7 @@ export const FLAGS = {
 } as const;
 
 /** `{name}` style placeholders a line may use; the Game fills them per run. */
-export const DIALOGUE_VARS = ['name', 'company', 'deflect', 'amount'] as const;
+export const DIALOGUE_VARS = ['name', 'company', 'deflect', 'amount', 'claims'] as const;
 export type DialogueVar = (typeof DIALOGUE_VARS)[number];
 
 export type Condition =
@@ -27,6 +27,8 @@ export type Condition =
   | { kind: 'progress'; atLeast: number }
   /** The run has a bribe, it hasn't been offered yet, and the inspector is far enough along. */
   | { kind: 'bribe-ready' }
+  /** This visit is a re-inspection: the contractor claims to have fixed what was cited last time. */
+  | { kind: 'reinspection' }
   | { kind: 'not'; cond: Condition };
 
 export type Effect = { kind: 'set'; flag: string } | { kind: 'clear'; flag: string };
@@ -72,6 +74,8 @@ export interface DialogueContext {
   tagged: number;
   total: number;
   bribe: BribeOffer | null;
+  /** A follow-up visit (see the `reinspection` condition). */
+  reinspection: boolean;
   vars: Readonly<Record<DialogueVar, string>>;
 }
 
