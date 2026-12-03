@@ -1,5 +1,6 @@
 import type { Vec2, Vec3 } from './geometry';
 import type { Trade } from '../data/codebook';
+import type { Difficulty, PresetTuning } from '../scoring/seed';
 
 /** A door or window cut into a wall. */
 export interface OpeningDef {
@@ -59,6 +60,11 @@ export interface LevelDef {
   briefing: BriefingDef;
   /** Where the site's contractor stands (who they are lives in `data/contractors.ts`). */
   contractor: NpcPlacement;
+  /**
+   * Per-site adjustments to the difficulty presets (`presetFor` merges them), for a site whose candidate mix
+   * leans one way: Maple Court's framing is mostly tape and meter work, so it damps the tool weight.
+   */
+  tuning?: Partial<Record<Difficulty, PresetTuning>>;
 }
 
 /** A standing figure: `pos` is the center of its footprint on the floor; `rotY` (degrees) turns it about +Y. */

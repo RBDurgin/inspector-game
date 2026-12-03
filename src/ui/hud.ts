@@ -1,5 +1,7 @@
 import { TOOLS } from '../inspection/tools';
 import { TOOL_IDS, type ToolId } from '../inspection/tools/types';
+import type { Trade } from '../data/codebook';
+import { tradeChip } from './tradeChip';
 
 const INSPECT = { key: 'E', verb: 'Inspect' } as const;
 
@@ -44,21 +46,29 @@ export class Hud {
 
   /**
    * Shows the prompt for the hovered item (with its tag, and a click hint for the equipped tool), or clears it
-   * when `name` is null. `action` is the key and verb, "E Inspect" by default ("T Talk to" for the contractor).
+   * when `name` is null. `action` is the key and verb, "E Inspect" by default ("T Talk to" for the contractor), and
+   * `trade` puts the item's trade chip before its name.
    */
   setTarget(
     name: string | null,
-    tag: string | null = null,
-    toolName: string | null = null,
-    action: { key: string; verb: string } = INSPECT,
+    opts: {
+      tag?: string | null;
+      toolName?: string | null;
+      action?: { key: string; verb: string };
+      trade?: Trade | null;
+    } = {},
   ): void {
+    const { tag = null, toolName = null, action = INSPECT, trade = null } = opts;
     this.reticle.classList.toggle('active', name !== null);
-    const text = name === null ? '' : [name, tag ?? '', toolName ?? '', action.key, action.verb].join('|');
+    const text =
+      name === null ? '' : [name, tag ?? '', toolName ?? '', action.key, action.verb, trade ?? ''].join('|');
     if (text === this.promptText) return;
     this.promptText = text;
     this.prompt.replaceChildren();
     if (name === null) return;
-    this.prompt.append(kbd(action.key), ` ${action.verb} ${name}`);
+    this.prompt.append(kbd(action.key), ` ${action.verb} `);
+    if (trade !== null) this.prompt.append(tradeChip(trade));
+    this.prompt.append(name);
     if (toolName !== null) {
       const hint = document.createElement('span');
       hint.className = 'prompt-tool';

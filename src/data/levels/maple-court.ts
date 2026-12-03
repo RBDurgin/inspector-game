@@ -319,4 +319,12 @@ export const mapleCourt: LevelDef = {
   },
   // Dale stands in the great room, facing the garage door.
   contractor: { pos: { x: 10.6, z: 4.2 }, rotY: -90 },
+  // Most framing defects need the tape or the meter, so the plain presets made even easy mostly tool work (58%).
+  // Damping the tool weight brings that to about 37% / 66% / 85%, still a step above Elm Street; hard tops out at
+  // seven defects, because nearly all of them are hidden.
+  tuning: {
+    easy: { toolWeight: 0.15 },
+    normal: { toolWeight: 0.5 },
+    hard: { toolWeight: 1.5, max: 7 },
+  },
 };

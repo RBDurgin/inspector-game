@@ -3,6 +3,7 @@
 import type { Grade } from '../scoring/scoring';
 import type { ToolId } from '../inspection/tools/types';
 import { GRADE_JINGLES, noteHz } from './jingles';
+import { moistureHz, type Blip, type Voice } from './voice';
 
 export type SfxId =
   | 'step'
@@ -14,6 +15,7 @@ export type SfxId =
   | 'tag-ok'
   | 'stamp'
   | 'click'
+  | 'cash'
   | `tool-${ToolId}`;
 
 const MUTE_KEY = 'gc-game.muted';
@@ -24,6 +26,8 @@ export class Sfx {
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private muted: boolean;
+  /** The oscillators of the line being mumbled, so the next line (or walking away) can cut it off. */
+  private voiceNodes: OscillatorNode[] = [];
 
   constructor() {
     this.muted = readMuted();
@@ -104,6 +108,17 @@ export class Sfx {
       case 'click':
         this.tone(t, 1500, 0.02, 'square', 0.08 * v);
         break;
+      case 'cash':
+        // A cash register: the drawer thunks open, the bell rings, a few coins settle.
+        this.noiseBurst(t, 0.1, { type: 'lowpass', freq: 700, q: 0.8 }, 0.5 * v);
+        this.tone(t, 160, 0.09, 'triangle', 0.3 * v, 90);
+        this.tone(t + 0.08, 2093, 0.7, 'sine', 0.18 * v);
+        this.tone(t + 0.08, 2637, 0.55, 'sine', 0.1 * v);
+        this.tone(t + 0.08, 4186, 0.25, 'sine', 0.05 * v);
+        for (const [dt, hz] of [[0.3, 5200], [0.37, 6100], [0.46, 5600]] as const) {
+          this.noiseBurst(t + dt, 0.025, { type: 'bandpass', freq: hz, q: 8 }, 0.25 * v);
+        }
+        break;
       case 'tool-tape':
         // The blade zipping out, then the snap back.
         this.sweep(t, 0.28, 900, 4200, 0.3 * v);
@@ -122,12 +137,45 @@ export class Sfx {
         this.noiseBurst(t, 0.03, { type: 'highpass', freq: 4000, q: 0.7 }, 0.2 * v);
         break;
       case 'tool-moisture':
-        // Pins into wood, then the meter's two-tone beep.
-        this.noiseBurst(t, 0.04, { type: 'bandpass', freq: 1200, q: 2 }, 0.3 * v);
-        this.tone(t + 0.12, 1760, 0.06, 'sine', 0.12 * v);
-        this.tone(t + 0.2, 2350, 0.08, 'sine', 0.12 * v);
+        // Without a reading (nothing to measure), a mid beep; `moisture(pct)` plays the real thing.
+        this.moistureBeep(t, 15, v);
         break;
     }
+  }
+
+  /** The moisture meter on a reading: the pins bite, then two beeps whose pitch climbs with the moisture. */
+  moisture(pct: number, opts: { volume?: number } = {}): void {
+    if (this.muted) return;
+    this.unlock();
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    this.moistureBeep(ctx.currentTime, pct, opts.volume ?? 1);
+  }
+
+  /** Mumbles a line in a voice (see `voice.ts`), cutting off any line still playing. */
+  speak(blips: readonly Blip[], voice: Voice): void {
+    this.hush();
+    if (this.muted || blips.length === 0) return;
+    this.unlock();
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime + 0.05;
+    // Buzzy waves are louder to the ear; keep every voice at about the same level.
+    const vol = voice.wave === 'triangle' ? 0.16 : voice.wave === 'square' ? 0.06 : 0.07;
+    this.voiceNodes = blips.map((b) => this.tone(t + b.at, b.hz, b.dur, voice.wave, vol, b.hz * 0.94));
+  }
+
+  /** Stops the line being mumbled, if any. */
+  hush(): void {
+    const ctx = this.ctx;
+    for (const osc of this.voiceNodes) {
+      try {
+        osc.stop(ctx ? ctx.currentTime + 0.01 : 0);
+      } catch {
+        // already stopped
+      }
+    }
+    this.voiceNodes = [];
   }
 
   /** The report's tune for a grade. */
@@ -140,7 +188,14 @@ export class Sfx {
     for (const n of GRADE_JINGLES[grade]) this.tone(t + n.at, noteHz(n.semi), n.dur, 'triangle', 0.22);
   }
 
-  private tone(t: number, hz: number, dur: number, type: OscillatorType, vol: number, endHz?: number): void {
+  private moistureBeep(t: number, pct: number, v: number): void {
+    const hz = moistureHz(pct);
+    this.noiseBurst(t, 0.04, { type: 'bandpass', freq: 1200, q: 2 }, 0.3 * v);
+    this.tone(t + 0.13, hz, 0.07, 'sine', 0.13 * v);
+    this.tone(t + 0.24, hz, 0.1, 'sine', 0.13 * v);
+  }
+
+  private tone(t: number, hz: number, dur: number, type: OscillatorType, vol: number, endHz?: number): OscillatorNode {
     const ctx = this.ctx!;
     const osc = ctx.createOscillator();
     osc.type = type;
@@ -150,6 +205,7 @@ export class Sfx {
     osc.connect(g).connect(this.master!);
     osc.start(t);
     osc.stop(t + dur + 0.02);
+    return osc;
   }
 
   private noiseBurst(

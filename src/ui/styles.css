@@ -75,6 +75,11 @@ canvas { display: block; }
 .trade-electrical { background: #c07a12; }
 .trade-plumbing { background: #2f6f9f; }
 .trade-framing { background: #7a5a2e; }
+.trade-chip {
+  display: inline-block; width: 1.25em; height: 1.25em; margin-right: 0.4em; border-radius: 3px;
+  line-height: 1.25em; text-align: center; vertical-align: 0.05em;
+  font-size: 0.78em; font-weight: 700; color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
 .clipboard-status { margin: 0.3rem 0 0.6rem; font-size: 0.9rem; color: #5a5650; }
 .clipboard h3 {
   margin: 0 0 0.25rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #7a746a;

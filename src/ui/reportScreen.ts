@@ -1,5 +1,6 @@
 // The report screen after submitting: grade, verdict, and every item with the player's tag, the truth, and the quip.
-import { getViolation } from '../data/codebook';
+import { getViolation, type Trade } from '../data/codebook';
+import { tradeChip } from './tradeChip';
 import { tagLabel } from '../inspection/clipboardView';
 import type { Difficulty } from '../scoring/seed';
 import type { ItemResult, Outcome, ReportScore } from '../scoring/scoring';
@@ -7,6 +8,8 @@ import type { ItemResult, Outcome, ReportScore } from '../scoring/scoring';
 export interface ReportRequest {
   score: ReportScore;
   names: ReadonlyMap<string, string>;
+  /** Each item's trade, for its chip. */
+  trades: ReadonlyMap<string, Trade>;
   seed: number;
   difficulty: Difficulty;
   /** The site's contractor: their name, and their excuse for a violation. */
@@ -101,8 +104,12 @@ export class ReportScreen {
     for (const r of s.items) {
       const li = el('li', `report-item outcome-${r.outcome}`);
       const top = el('div', 'report-item-top');
+      const name = el('span', 'option-title');
+      const trade = req.trades.get(r.id);
+      if (trade) name.append(tradeChip(trade));
+      name.append(req.names.get(r.id) ?? r.id);
       top.append(
-        el('span', 'option-title', req.names.get(r.id) ?? r.id),
+        name,
         el('span', 'report-points', r.points === 0 ? '0' : signed(r.points)),
       );
       li.append(top, el('div', 'report-outcome', OUTCOME_LABELS[r.outcome]));

@@ -1,5 +1,6 @@
 // One contractor per site: who they are, how they talk, and what they say about each defect you catch.
 import { FLAGS, type DialogueTree } from '../dialogue/types';
+import type { Voice } from '../audio/voice';
 
 export interface ContractorLook {
   shirt: number;
@@ -16,6 +17,8 @@ export interface Contractor {
   company: string;
   personality: string;
   look: ContractorLook;
+  /** How their synth mumble sounds while their line is on screen. */
+  voice: Voice;
   /** Scales the bribe chance (1 = average). */
   greed: number;
   /** Chance their "don't bother with the …" points at a real defect rather than work they're proud of. */
@@ -118,6 +121,8 @@ const gary: Contractor = {
   company: "Gary's Quality-ish Renovations",
   personality: 'Chummy, overconfident, and related to most of his subcontractors.',
   look: { shirt: 0xd8572a, pants: 0x3b4a63, hat: 0xf2c14e, skin: 0xe0b48f },
+  // Chummy: a bright, quick, bouncy square wave.
+  voice: { baseHz: 175, wave: 'square', spread: 4, rate: 13 },
   greed: 1.2,
   honesty: 0.7,
   tree: contractorTree({
@@ -164,6 +169,8 @@ const dale: Contractor = {
   company: 'Sawdust & Sons Homebuilders',
   personality: 'Gruff, old-school, forty years in the trade and every one of them a shortcut.',
   look: { shirt: 0x4f6b3a, pants: 0x5a4a38, hat: 0xe8e4da, skin: 0xc69476 },
+  // Gruff: low, slow, flat, and buzzy.
+  voice: { baseHz: 98, wave: 'sawtooth', spread: 1.5, rate: 9 },
   greed: 0.8,
   honesty: 0.55,
   tree: contractorTree({

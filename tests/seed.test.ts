@@ -6,13 +6,16 @@ import {
   mulberry32,
   parseDifficulty,
   parseSeed,
+  presetFor,
   randomSeed,
   rollDefects,
   weightedIndex,
   MAX_RANDOM_SEED,
 } from '../src/scoring/seed';
 import { elmStreet } from '../src/data/levels/elm-street';
-import { getViolation } from '../src/data/codebook';
+import { SITES } from '../src/data/levels';
+import { TRADES, getViolation } from '../src/data/codebook';
+import type { LevelDef } from '../src/world/levelTypes';
 
 const SEEDS = Array.from({ length: 300 }, (_, i) => i * 7919 + 1);
 
@@ -42,29 +45,32 @@ describe('rollDefects', () => {
     expect(runs.size).toBeGreaterThan(50);
   });
 
-  it('respects the difficulty count, one defect per item, from the item candidates', () => {
-    for (const d of DIFFICULTIES) {
-      const { min, max } = DIFFICULTY_PRESETS[d];
-      let clean = 0;
-      for (const seed of SEEDS) {
-        const defects = rollDefects(elmStreet, seed, d);
-        if (defects.length === 0) {
-          clean++;
-          continue;
+  it.each(SITES.map((l) => [l.id, l] as const))(
+    '%s: respects the site preset count, one defect per item, from the item candidates',
+    (_id, level) => {
+      for (const d of DIFFICULTIES) {
+        const { min, max } = presetFor(level, d);
+        let clean = 0;
+        for (const seed of SEEDS) {
+          const defects = rollDefects(level, seed, d);
+          if (defects.length === 0) {
+            clean++;
+            continue;
+          }
+          expect(defects.length).toBeGreaterThanOrEqual(min);
+          expect(defects.length).toBeLessThanOrEqual(max);
+          expect(new Set(defects.map((x) => x.itemId)).size).toBe(defects.length);
+          for (const x of defects) {
+            const def = level.inspectables.find((i) => i.id === x.itemId)!;
+            expect(def.candidateDefects).toContainEqual({ violation: x.violation, apply: x.apply });
+          }
         }
-        expect(defects.length).toBeGreaterThanOrEqual(min);
-        expect(defects.length).toBeLessThanOrEqual(max);
-        expect(new Set(defects.map((x) => x.itemId)).size).toBe(defects.length);
-        for (const x of defects) {
-          const def = elmStreet.inspectables.find((i) => i.id === x.itemId)!;
-          expect(def.candidateDefects).toContainEqual({ violation: x.violation, apply: x.apply });
-        }
+        // Clean houses happen, but rarely.
+        expect(clean).toBeGreaterThan(0);
+        expect(clean).toBeLessThan(SEEDS.length * 0.25);
       }
-      // Clean houses happen, but rarely.
-      expect(clean).toBeGreaterThan(0);
-      expect(clean).toBeLessThan(SEEDS.length * 0.25);
-    }
-  });
+    },
+  );
 
   it('caps the count at the number of items that can have defects', () => {
     const tiny = { ...elmStreet, inspectables: elmStreet.inspectables.slice(0, 2) };
@@ -77,25 +83,32 @@ describe('rollDefects', () => {
   });
 });
 
-describe('difficulty tuning', () => {
+describe('presetFor', () => {
+  it('is the shared preset when the site has no tuning', () => {
+    for (const d of DIFFICULTIES) expect(presetFor({}, d)).toEqual(DIFFICULTY_PRESETS[d]);
+  });
+
+  it('merges a site tuning over the shared preset', () => {
+    const p = presetFor({ tuning: { hard: { max: 6, toolWeight: 1 } } }, 'hard');
+    expect(p).toEqual({ ...DIFFICULTY_PRESETS.hard, max: 6, toolWeight: 1 });
+    expect(presetFor({ tuning: { hard: { max: 6 } } }, 'easy')).toEqual(DIFFICULTY_PRESETS.easy);
+  });
+});
+
+describe.each(SITES.map((l) => [l.id, l] as const))('difficulty tuning: %s', (_id, level: LevelDef) => {
   const ALL = Array.from({ length: 2000 }, (_, i) => i * 104729 + 3);
+  type D = (typeof DIFFICULTIES)[number];
+  const runs = new Map(DIFFICULTIES.map((d) => [d, ALL.map((s) => rollDefects(level, s, d))]));
+  const all = (d: D) => runs.get(d)!.flat();
 
   /** Share of seeded defects that need a tool (not visible by eye). */
-  function toolShare(d: (typeof DIFFICULTIES)[number]): number {
-    let tool = 0;
-    let total = 0;
-    for (const seed of ALL) {
-      for (const x of rollDefects(elmStreet, seed, d)) {
-        total++;
-        if (getViolation(x.violation)?.detection !== 'visual') tool++;
-      }
-    }
-    return tool / total;
-  }
+  const toolShare = (d: D) => {
+    const xs = all(d);
+    return xs.filter((x) => getViolation(x.violation)?.detection !== 'visual').length / xs.length;
+  };
 
   it('harder presets seed more defects', () => {
-    const mean = (d: (typeof DIFFICULTIES)[number]) =>
-      ALL.reduce((a, s) => a + rollDefects(elmStreet, s, d).length, 0) / ALL.length;
+    const mean = (d: D) => all(d).length / ALL.length;
     expect(mean('easy')).toBeLessThan(mean('normal'));
     expect(mean('normal')).toBeLessThan(mean('hard'));
   });
@@ -106,18 +119,45 @@ describe('difficulty tuning', () => {
     const hard = toolShare('hard');
     expect(easy).toBeLessThan(normal);
     expect(normal).toBeLessThan(hard);
-    expect(easy).toBeLessThan(0.5);
+    // Easy is mostly "spot it by eye"; hard is mostly tool work.
+    expect(easy).toBeLessThan(0.45);
     expect(hard).toBeGreaterThan(0.6);
   });
 
-  it('presets are sane', () => {
+  it('every trade of the site gets a fair share of the defects', () => {
     for (const d of DIFFICULTIES) {
-      const p = DIFFICULTY_PRESETS[d];
+      const xs = all(d);
+      for (const t of TRADES.filter((t) => level.trades.includes(t))) {
+        const share = xs.filter((x) => getViolation(x.violation)?.trade === t).length / xs.length;
+        expect(share, `${t} on ${d}`).toBeGreaterThan(0.1);
+      }
+    }
+  });
+
+  it('site presets are sane', () => {
+    for (const d of DIFFICULTIES) {
+      const p = presetFor(level, d);
       expect(p.min).toBeGreaterThanOrEqual(1);
       expect(p.max).toBeGreaterThanOrEqual(p.min);
       expect(p.cleanChance).toBeGreaterThan(0);
       expect(p.cleanChance).toBeLessThan(0.15);
       expect(p.toolWeight).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('Maple Court tuning', () => {
+  const ALL = Array.from({ length: 2000 }, (_, i) => i * 104729 + 3);
+  const share = (level: LevelDef, d: (typeof DIFFICULTIES)[number]) => {
+    const xs = ALL.flatMap((s) => rollDefects(level, s, d));
+    return xs.filter((x) => getViolation(x.violation)?.detection !== 'visual').length / xs.length;
+  };
+  const maple = SITES.find((l) => l.id === 'maple-court')!;
+
+  it('is a step more tool-heavy than Elm Street at every difficulty, but not out of reach', () => {
+    for (const d of DIFFICULTIES) {
+      expect(share(maple, d)).toBeGreaterThan(share(elmStreet, d));
+      expect(share(maple, d) - share(elmStreet, d)).toBeLessThan(0.2);
     }
   });
 });

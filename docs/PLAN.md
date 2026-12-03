@@ -222,6 +222,7 @@ high loop or air gap · hot and cold supplies reversed.
    the footsteps.
 
 Later (v2+): framing trade, contractor dialogue, bribes and reputation, multiple job sites, GLTF art, career mode.
+(v2 did all but GLTF art; what's next is the "v3 later" list at the end of the v2 section.)
 
 ## v2 (M8–M13)
 The detailed plan is in `docs/PLAN-v2.md`. Same rules as v1: pure, tested game logic; thin rendering and UI; truth
@@ -378,7 +379,48 @@ derived from props and layout. One commit per milestone.
    history cap, and `career=1` URL parsing. **Known gap:** quitting a career run before submitting (back to the
    title, or closing the tab) leaves the job on offer, so you could look over a house and then retry it. A forfeit
    rule can come in M13 if it matters.
-14. **M13 Polish + balance**: sounds, Maple Court tuning, per-site seed checks, trade colors, a "v3 later" list.
+14. **M13 Polish + balance** ✅: sounds, Maple Court tuning, per-site seed checks, trade colors, a "v3 later" list.
+   Done. **Sounds:** the pure `audio/voice.ts` has `mumble(text, voice)`, which gives one synth blip per syllable
+   (`syllables`: vowel groups, dropping a silent final e) with a longer gap between words and a pause after
+   punctuation. The pitch wanders by the voice's `spread`, drifts about two semitones down over the line, and rises
+   on a question. It is deterministic per line (seeded from a hash of the text) and cut off at `MAX_MUMBLE_SEC`
+   (2.4 s). Each `Contractor` has a `voice` (Gary: a quick, bright square wave at 175 Hz; Dale: a slow, flat
+   sawtooth at 98 Hz). `Sfx.speak` mumbles each line as the dialogue shows it, cutting off the one before;
+   `Sfx.hush` runs when the talk ends. The contractor also mumbles their "Do NOT point that at me" and a "Psst.
+   Hey." with the bribe nudge. The moisture meter's placeholder is replaced: `Sfx.moisture(pct)` plays the pins and
+   two beeps at `moistureHz(pct)`, which climbs smoothly with the reading (600 Hz at 5% to 2.4 kHz at 35%, clamped)
+   with no jump at the 19% limit, so the sound never does the inspector's job. A new `cash` effect (drawer thunk,
+   bell, coins) plays the moment the envelope changes hands; handing it back is a paper rustle. **Balance:**
+   `LevelDef.tuning` holds per-site, per-difficulty `PresetTuning` (`min`, `max`, `toolWeight`), and
+   `presetFor(level, difficulty)` merges it over `DIFFICULTY_PRESETS`. `rollDefects` and the title's
+   `difficultyDetail(d, siteId)` (it updates when you change site) use it. Maple Court's framing is mostly tape and
+   meter work, so with the shared presets even easy was 58% tool-only defects (Elm Street 26%). It now damps
+   `toolWeight` to 0.15 / 0.5 / 1.5, giving about 37% / 66% / 85% (Elm Street 26% / 50% / 70%), and hard tops out at
+   7 defects instead of 8. Framing stays about a third to a half of the defects. Changing the tuning changes which
+   defects a Maple Court seed rolls, so old Maple Court seeds give different houses. **Seed checks per site:**
+   `tests/seed.test.ts` runs the count, mean, and tool-share checks on every site in `SITES` (easy under 45% tool
+   work, hard over 60%), plus a check that every trade on the site gets over 10% of the defects at every
+   difficulty, `presetFor` merging, and that Maple Court is more tool-heavy than Elm Street at every difficulty but
+   by less than 20 points. **Trade colors:** `ui/tradeChip.ts` is a small colored square with the trade's letter
+   (F / E / P), in the clipboard badge's colors. It shows before the item's name in the aim prompt (`Hud.setTarget`
+   now takes an options object) and on each report row (`ReportRequest.trades`). The clipboard already lists only
+   the aimed fixture's trade. **Tests:** `tests/voice.test.ts` (syllables, deterministic mumbles, ordering, pauses,
+   pitch drift and question rise, the cut-off, contractor voices, and the meter pitch), the per-site seed checks,
+   and the site-aware `difficultyDetail`.
+
+### v3 later
+- **Art:** GLTF models for fixtures, the contractor, and props (the meshes still build from boxes).
+- **More sites:** a commercial tenant fit-out, a multi-unit building, a renovation with mixed old and new work, and
+  more trades (HVAC, roofing, insulation and energy code).
+- **Stairs and levels with gravity:** multi-story houses, stair rules (rise, run, headroom, guards), and a real
+  vertical controller instead of a flat floor with low ceilings.
+- **Career forfeits:** quitting a career run before submitting leaves the job on offer (the M12 known gap). A
+  started job could be written into the profile (a v2 profile format, through the existing migration chain) and
+  filed as a no-show F if you come back to the desk without a report.
+- **More dialogue:** contractors who react to what you've tagged, re-inspections where they claim a fix, and
+  voices with per-emotion pitch.
+- **Balance tooling:** a debug page that shows each site's tool share, trade mix, and bribe odds per difficulty,
+  instead of reading them from tests.
 
 ## Verification
 - `npm test`: Vitest covers `scoring.ts` (correct, wrong-cite, false-flag, miss, and verdict cases), `seed.ts`

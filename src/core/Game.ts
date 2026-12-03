@@ -30,6 +30,7 @@ import { bribeReady, choose, start, view } from '../dialogue/engine';
 import { FLAGS, type BribeOffer, type DialogueContext, type DialogueState } from '../dialogue/types';
 import { rollBribe, rollDeflection } from '../dialogue/rolls';
 import { DialoguePanel } from '../ui/dialoguePanel';
+import { mumble } from '../audio/voice';
 import { NpcFigure } from '../world/npcMesh';
 import { npcHitbox, yawToward } from '../world/npc';
 
@@ -254,10 +255,14 @@ export class Game {
     const target = hover?.kind === 'item' ? hover.item : null;
     const toolName = this.tool ? TOOLS[this.tool].name : null;
     if (hover?.kind === 'npc') {
-      this.hud.setTarget(this.contractor.name, null, null, TALK);
+      this.hud.setTarget(this.contractor.name, { action: TALK });
     } else {
       const tag = target ? this.clipboard.get(target.id) : undefined;
-      this.hud.setTarget(target?.def.name ?? null, tag ? tagLabel(tag) : null, toolName);
+      this.hud.setTarget(target?.def.name ?? null, {
+        tag: tag ? tagLabel(tag) : null,
+        toolName,
+        trade: target ? FIXTURE_TRADE[target.def.fixture] : null,
+      });
     }
     // Always consume presses so one aimed at nothing doesn't fire later on the next hover.
     const use = this.input.consumePress('Mouse0');
@@ -315,7 +320,8 @@ export class Game {
       this.hud.toast(result.message);
       return;
     }
-    this.opts.sfx.play(`tool-${tool}`);
+    if (tool === 'moisture' && 'moisturePct' in target.state.props) this.opts.sfx.moisture(target.state.props.moisturePct);
+    else this.opts.sfx.play(`tool-${tool}`);
     this.readings.record(target.id, result.reading);
     this.hud.toastReading(`${name} · ${target.def.name}`, result.reading.lines);
   }
@@ -323,7 +329,9 @@ export class Game {
   private useToolOnContractor(tool: ToolId): void {
     if (tool === 'flashlight') return this.opts.sfx.play('tool-flashlight');
     this.opts.sfx.play('nope');
-    this.hud.toast(`${this.contractor.name}: “Do NOT point that at me.”`);
+    const line = 'Do NOT point that at me.';
+    this.say(line);
+    this.hud.toast(`${this.contractor.name}: “${line}”`);
   }
 
   private dialogueContext(): DialogueContext {
@@ -351,10 +359,12 @@ export class Game {
     this.npc.setYaw(yawToward(this.level.contractor.pos, { x: this.camera.position.x, z: this.camera.position.z }));
     const ctx = this.dialogueContext();
     this.talk = start(this.contractor.tree, ctx, this.flags);
+    const first = view(this.contractor.tree, this.talk, ctx)!;
+    this.say(first.text);
     this.dialoguePanel.open({
       speaker: this.contractor.name,
       company: this.contractor.company,
-      view: view(this.contractor.tree, this.talk, ctx)!,
+      view: first,
       onChoose: (i) => this.reply(i),
       onClose: () => this.closeDialogue(),
     });
@@ -363,11 +373,22 @@ export class Game {
   private reply(index: number): void {
     if (!this.talk) return;
     const ctx = this.dialogueContext();
+    const had = this.talk.flags.has(FLAGS.bribeAccepted);
     this.talk = choose(this.contractor.tree, this.talk, ctx, index);
-    this.opts.sfx.play('click');
+    // Ka-ching the moment the envelope changes hands.
+    this.opts.sfx.play(!had && this.talk.flags.has(FLAGS.bribeAccepted) ? 'cash' : 'click');
     const next = view(this.contractor.tree, this.talk, ctx);
-    if (next) this.dialoguePanel.show(next);
-    else this.dialoguePanel.close();
+    if (next) {
+      this.say(next.text);
+      this.dialoguePanel.show(next);
+    } else {
+      this.dialoguePanel.close();
+    }
+  }
+
+  /** The contractor mumbles a line in their voice. */
+  private say(text: string): void {
+    this.opts.sfx.speak(mumble(text, this.contractor.voice), this.contractor.voice);
   }
 
   /** Keeps what the conversation changed (walking away with Esc keeps it too). */
@@ -375,12 +396,13 @@ export class Game {
     const before = this.flags;
     if (this.talk) this.flags = this.talk.flags;
     this.talk = null;
+    this.opts.sfx.hush();
     const had = before.has(FLAGS.bribeAccepted);
     const has = this.flags.has(FLAGS.bribeAccepted);
     if (!had && has) {
-      this.opts.sfx.play('paper');
       this.hud.toast(`You pocketed $${this.bribe?.amount ?? 0}. The report has to say PASS now.`, 3500);
     } else if (had && !has) {
+      this.opts.sfx.play('paper');
       this.hud.toast('You handed the envelope back.');
     }
     this.resumeInspecting();
@@ -418,6 +440,7 @@ export class Game {
     const s = this.clipboard.summary();
     if (!this.nudged && bribeReady(this.bribe, this.flags, s.tagged, s.total)) {
       this.nudged = true;
+      this.say('Psst. Hey.');
       this.hud.toast(`${this.contractor.name} waves you over. (T to talk)`, 3500);
     }
   }
@@ -482,6 +505,7 @@ export class Game {
     this.reportScreen.show({
       score: this.result,
       names: new Map(this.inspectables.map((i) => [i.id, i.def.name])),
+      trades: new Map(this.inspectables.map((i) => [i.id, FIXTURE_TRADE[i.def.fixture]])),
       seed: this.opts.seed,
       difficulty: this.opts.difficulty,
       contractor: { name: this.contractor.name, excuse: (v) => excuseFor(this.contractor, v) },

@@ -35,6 +35,8 @@ export class TitleScreen {
   private site: string;
   private readonly siteCards = new Map<string, HTMLButtonElement>();
   private readonly cards = new Map<Difficulty, HTMLButtonElement>();
+  /** Each difficulty card's defect-count line, which depends on the site. */
+  private readonly details = new Map<Difficulty, HTMLSpanElement>();
   private readonly seedInput: HTMLInputElement;
   private readonly seedError: HTMLParagraphElement;
   private readonly soundBtn: HTMLButtonElement;
@@ -108,7 +110,9 @@ export class TitleScreen {
       b.setAttribute('role', 'radio');
       const head = el('span', 'title-diff-head');
       head.append(el('kbd', '', String(i + 1)), ` ${p.label}`);
-      b.append(head, el('span', 'title-diff-blurb', p.blurb), el('span', 'title-diff-detail', difficultyDetail(d)));
+      const detail = el('span', 'title-diff-detail', difficultyDetail(d, this.site));
+      this.details.set(d, detail);
+      b.append(head, el('span', 'title-diff-blurb', p.blurb), detail);
       b.addEventListener('click', () => this.setDifficulty(d, true));
       this.cards.set(d, b);
       diffRow.append(b);
@@ -165,6 +169,7 @@ export class TitleScreen {
       b.classList.toggle('selected', k === id);
       b.setAttribute('aria-checked', String(k === id));
     }
+    for (const [d, span] of this.details) span.textContent = difficultyDetail(d, id);
     if (audible) this.req.sfx.play('click');
   }
 

@@ -83,6 +83,12 @@ describe('difficultyDetail', () => {
   it('summarizes the preset', () => {
     expect(difficultyDetail('normal')).toMatch(/^\d+–\d+ defects · clean house \d+%$/);
   });
+
+  it("shows the site's tuned count", () => {
+    expect(difficultyDetail('hard', 'elm-street')).toMatch(/^5–8 defects/);
+    expect(difficultyDetail('hard', 'maple-court')).toMatch(/^5–7 defects/);
+    expect(difficultyDetail('hard', 'no-such-site')).toBe(difficultyDetail('hard'));
+  });
 });
 
 describe('career mode in the URL', () => {

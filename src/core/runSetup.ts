@@ -1,7 +1,7 @@
 // Pure: which run to play, read from and written to the URL query string, so a refresh or a shared link
 // replays the same house.
-import { DIFFICULTY_PRESETS, parseDifficulty, parseSeed, randomSeed, type Difficulty } from '../scoring/seed';
-import { DEFAULT_SITE_ID, SITE_IDS } from '../data/levels';
+import { DIFFICULTY_PRESETS, parseDifficulty, presetFor, parseSeed, randomSeed, type Difficulty } from '../scoring/seed';
+import { DEFAULT_SITE_ID, SITE_IDS, siteById } from '../data/levels';
 
 /** What the URL pins down about a run: same site, seed, and difficulty, same house. */
 export interface Run {
@@ -83,9 +83,10 @@ export function readSeedInput(text: string): SeedInput {
     : { ok: true, seed };
 }
 
-/** The title screen's summary of a preset, e.g. "3–5 defects · clean house 6%". */
-export function difficultyDetail(d: Difficulty): string {
-  const p = DIFFICULTY_PRESETS[d];
+/** The title screen's summary of a preset on a site, e.g. "3–5 defects · clean house 6%". */
+export function difficultyDetail(d: Difficulty, siteId: string = DEFAULT_SITE_ID): string {
+  const site = siteById(siteId);
+  const p = site ? presetFor(site, d) : DIFFICULTY_PRESETS[d];
   const count = p.min === p.max ? `${p.min}` : `${p.min}–${p.max}`;
   return `${count} defects · clean house ${Math.round(p.cleanChance * 100)}%`;
 }

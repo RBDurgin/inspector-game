@@ -50,6 +50,14 @@ export const DIFFICULTY_PRESETS: Record<Difficulty, DifficultyPreset> = {
   },
 };
 
+/** The preset fields a site may adjust; labels and the clean chance stay shared. */
+export type PresetTuning = Partial<Pick<DifficultyPreset, 'min' | 'max' | 'toolWeight'>>;
+
+/** A difficulty's preset with the site's tuning applied. */
+export function presetFor(level: Pick<LevelDef, 'tuning'>, difficulty: Difficulty): DifficultyPreset {
+  return { ...DIFFICULTY_PRESETS[difficulty], ...level.tuning?.[difficulty] };
+}
+
 /** The weight of one candidate under a preset: visual defects weigh 1, tool-detected ones `toolWeight`. */
 export function candidateWeight(c: CandidateDefect, preset: DifficultyPreset): number {
   const detection = getViolation(c.violation)?.detection ?? 'visual';
@@ -113,12 +121,12 @@ export function parseDifficulty(text: string | null | undefined): Difficulty | n
 
 /**
  * Activates defects for one run: at most one per item, chosen from each item's `candidateDefects` (weighted by
- * the preset's `toolWeight`). The same
+ * the site's preset's `toolWeight`). The same
  * level, seed, and difficulty always give the same result. Returned in level order.
  */
 export function rollDefects(level: LevelDef, seed: number, difficulty: Difficulty): ActiveDefect[] {
   const rng = mulberry32(seed);
-  const preset = DIFFICULTY_PRESETS[difficulty];
+  const preset = presetFor(level, difficulty);
   const eligible = level.inspectables.filter((d) => (d.candidateDefects?.length ?? 0) > 0);
   if (rng() < preset.cleanChance) return [];
   const span = preset.max - preset.min + 1;
