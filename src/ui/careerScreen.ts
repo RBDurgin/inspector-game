@@ -1,7 +1,7 @@
 // The career desk: who you are (name, rank, reputation, cash), the jobs on offer, and what happened on past jobs.
 // Thin: everything shown is computed by `src/career/`.
 import { RANK_INFO, REPUTATION, type CareerProfile, type JobRecord } from '../career/profile';
-import { AUDIT, describeRecord, nextRank } from '../career/progress';
+import { AUDIT, GRADE_REP, describeRecord, nextRank } from '../career/progress';
 import type { JobOffer } from '../career/jobs';
 import { DIFFICULTY_PRESETS } from '../scoring/seed';
 import type { Sfx } from '../audio/Sfx';
@@ -16,10 +16,14 @@ export interface DeskOffer {
 export interface CareerRequest {
   profile: CareerProfile;
   offers: readonly DeskOffer[];
+  /** The job taken and not yet filed: the desk offers only resuming it or walking away. */
+  active: DeskOffer | null;
   siteName: (id: string) => string;
   sfx: Sfx;
   /** Called from a click or key press, so it may unlock audio and request pointer lock. */
   onTake: (offer: JobOffer) => void;
+  /** Walks off the job in progress (filed as a no-show). */
+  onForfeit: () => void;
   onRename: (name: string) => void;
   onRetire: () => void;
   onTitle: () => void;
@@ -103,23 +107,55 @@ export class CareerScreen {
       parts.push(el('h3', '', `Last job · #${last.no}`), recordBox(last, req.siteName));
     }
 
-    parts.push(el('h3', '', 'Jobs on your desk'));
-    const offers = el('div', 'career-offers');
-    req.offers.forEach((o, i) => {
-      const b = el('button', 'title-diff career-offer');
-      b.type = 'button';
+    if (req.active) {
+      const a = req.active;
+      parts.push(el('h3', '', 'Job in progress'));
+      const row = el('div', 'career-offers career-active');
+      const resume = el('button', 'title-diff career-offer');
+      resume.type = 'button';
       const head = el('span', 'title-diff-head');
-      head.append(el('kbd', '', String(i + 1)), ` ${o.siteName}`);
-      b.append(
+      head.append(el('kbd', '', '1'), ` Resume: ${a.siteName}`);
+      resume.append(
         head,
-        el('span', 'title-diff-blurb', `${DIFFICULTY_PRESETS[o.offer.difficulty].label} · ${o.contractor}`),
-        el('span', 'career-pay', money(o.offer.pay)),
-        el('span', 'title-diff-detail', `Seed ${o.offer.seed}`),
+        el('span', 'title-diff-blurb', `${DIFFICULTY_PRESETS[a.offer.difficulty].label} · ${a.contractor}`),
+        el('span', 'career-pay', money(a.offer.pay)),
+        el('span', 'title-diff-detail', `Seed ${a.offer.seed} · same house, tags start over`),
       );
-      b.addEventListener('click', () => this.take(o.offer));
-      offers.append(b);
-    });
-    parts.push(offers);
+      resume.addEventListener('click', () => this.take(a.offer));
+      const walk = el('button', 'title-diff career-walk');
+      walk.type = 'button';
+      walk.append(
+        el('span', 'title-diff-head', 'Walk away'),
+        el('span', 'title-diff-blurb', `Filed as a no-show F: no fee, ${GRADE_REP.F} reputation.`),
+      );
+      walk.addEventListener('click', () => {
+        if (!window.confirm('Walk off this job? It goes on your record as a no-show F, with no fee.')) return;
+        if (this.finish()) req.onForfeit();
+      });
+      row.append(resume, walk);
+      parts.push(
+        row,
+        el('p', 'title-hint', 'You signed for this job. Finish the inspection or walk away before the desk gives you another.'),
+      );
+    } else {
+      parts.push(el('h3', '', 'Jobs on your desk'));
+      const offers = el('div', 'career-offers');
+      req.offers.forEach((o, i) => {
+        const b = el('button', 'title-diff career-offer');
+        b.type = 'button';
+        const head = el('span', 'title-diff-head');
+        head.append(el('kbd', '', String(i + 1)), ` ${o.siteName}`);
+        b.append(
+          head,
+          el('span', 'title-diff-blurb', `${DIFFICULTY_PRESETS[o.offer.difficulty].label} · ${o.contractor}`),
+          el('span', 'career-pay', money(o.offer.pay)),
+          el('span', 'title-diff-detail', `Seed ${o.offer.seed}`),
+        );
+        b.addEventListener('click', () => this.take(o.offer));
+        offers.append(b);
+      });
+      parts.push(offers);
+    }
 
     if (p.history.length > 1) {
       parts.push(el('h3', '', 'History'));
@@ -128,7 +164,7 @@ export class CareerScreen {
         const li = el('li', '');
         li.append(
           el('span', `career-grade grade-${r.grade}`, r.grade),
-          el('span', '', `#${r.no} ${req.siteName(r.site)} · ${r.difficulty}`),
+          el('span', '', `#${r.no} ${req.siteName(r.site)} · ${r.difficulty}${r.noShow ? ' · no-show' : ''}`),
           el('span', 'career-hist-num', `${signed(r.repDelta)} rep · ${signed(r.cashDelta)} $`),
         );
         if (r.audits.length) li.classList.add('audited');
@@ -179,7 +215,7 @@ export class CareerScreen {
   private readonly onKey = (e: KeyboardEvent): void => {
     if (e.target instanceof HTMLInputElement) return;
     const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
-    const o = this.req.offers[i];
+    const o = this.req.active ? (i === 0 ? this.req.active : undefined) : this.req.offers[i];
     if (o) this.take(o.offer);
   };
 }
@@ -189,7 +225,7 @@ function recordBox(r: JobRecord, siteName: (id: string) => string): HTMLElement 
   const top = el('div', 'career-last-top');
   top.append(
     el('span', `career-grade grade-${r.grade}`, r.grade),
-    el('span', '', `${siteName(r.site)} · ${r.difficulty} · ${r.total} / ${r.max} points`),
+    el('span', '', `${siteName(r.site)} · ${r.difficulty} · ${r.noShow ? 'no-show' : `${r.total} / ${r.max} points`}`),
   );
   box.append(top, ...describeRecord(r).map((l) => el('p', '', l)));
   return box;

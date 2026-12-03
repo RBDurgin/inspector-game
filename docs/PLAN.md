@@ -378,7 +378,7 @@ derived from props and layout. One commit per milestone.
    determinism and rate, an audit's fine, reputation, and demotion, the cash floor, the audit window clearing, the
    history cap, and `career=1` URL parsing. **Known gap:** quitting a career run before submitting (back to the
    title, or closing the tab) leaves the job on offer, so you could look over a house and then retry it. A forfeit
-   rule can come in M13 if it matters.
+   rule can come in M13 if it matters. (Closed in M14.)
 14. **M13 Polish + balance** ✅: sounds, Maple Court tuning, per-site seed checks, trade colors, a "v3 later" list.
    Done. **Sounds:** the pure `audio/voice.ts` has `mumble(text, voice)`, which gives one synth blip per syllable
    (`syllables`: vowel groups, dropping a silent final e) with a longer gap between words and a pause after
@@ -408,15 +408,31 @@ derived from props and layout. One commit per milestone.
    pitch drift and question rise, the cut-off, contractor voices, and the meter pitch), the per-site seed checks,
    and the site-aware `difficultyDetail`.
 
+15. **M14 Career forfeits** ✅ (the first v3 item): a taken job is written into the profile, and walking off it is
+   a no-show F. Done. **Profile v2:** `CareerProfile.activeJob` (`ActiveJob`: site, seed, difficulty, pay, or
+   null) and `JobRecord.noShow`. `MIGRATIONS[1]` upgrades a v1 save (no job in progress, `noShow: false` on every
+   record), the first real migration. **Progress:** `startJob(profile, offer)` sets the job in progress (unchanged
+   if one is already set); `applyResult` clears it; `forfeitJob(profile)` files it as a no-show: grade F, `GRADE_REP.F`
+   reputation, no fee, no envelope, and the job number used up, so the desk moves on and audits on earlier
+   envelopes still roll. `isActiveJob(profile, run)` matches site, seed, and difficulty. **Flow:** taking a job
+   saves `startJob` before launching. Filing now checks `isActiveJob` instead of `findOffer` (still exported), so a
+   job filed or forfeited in another tab isn't filed twice. With a job in progress, the desk shows only "Resume" (key
+   1: the same seeded house, tags start over) and "Walk away" (confirm, then a no-show). A refresh mid-run still lands
+   on the desk, which now offers the resume. The title's career summary adds "job in progress". No-shows show as
+   "no-show" in place of points on the last-job box and in the history. **Decision:** a resume is free (the house
+   is the same one you signed for, so there's nothing to gain), and a no-show costs the same reputation as an F
+   rather than more. **Known gap:** the desk shows each offer's seed, so you could scout one in quick play before
+   taking it. Hiding the seed (or salting career houses) would close that if it matters. **Tests**
+   (`tests/career.test.ts`): v1 → v2 migration, round-trip and rejection of a bad job in progress or a missing
+   `noShow`, `startJob` only once, `isActiveJob`, filing clears the job, a forfeit's grade, fee, reputation, and
+   cash, a new desk after a forfeit, and audits rolling on forfeits.
+
 ### v3 later
 - **Art:** GLTF models for fixtures, the contractor, and props (the meshes still build from boxes).
 - **More sites:** a commercial tenant fit-out, a multi-unit building, a renovation with mixed old and new work, and
   more trades (HVAC, roofing, insulation and energy code).
 - **Stairs and levels with gravity:** multi-story houses, stair rules (rise, run, headroom, guards), and a real
   vertical controller instead of a flat floor with low ceilings.
-- **Career forfeits:** quitting a career run before submitting leaves the job on offer (the M12 known gap). A
-  started job could be written into the profile (a v2 profile format, through the existing migration chain) and
-  filed as a no-show F if you come back to the desk without a report.
 - **More dialogue:** contractors who react to what you've tagged, re-inspections where they claim a fix, and
   voices with per-emotion pitch.
 - **Balance tooling:** a debug page that shows each site's tool share, trade mix, and bribe odds per difficulty,

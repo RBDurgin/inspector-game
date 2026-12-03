@@ -9,6 +9,7 @@ import {
   RANK_INFO,
   RANKS,
   REPUTATION,
+  type ActiveJob,
   type AuditHit,
   type CareerProfile,
   type JobRecord,
@@ -73,6 +74,32 @@ export function auditFinds(jobSeed: number, jobNo: number, bribe: OpenBribe): bo
   return rng() < AUDIT.chance;
 }
 
+/** Whether `job` is the profile's job in progress (same site, seed, and difficulty). */
+export function isActiveJob(profile: CareerProfile, job: Pick<ActiveJob, 'site' | 'seed' | 'difficulty'>): boolean {
+  const a = profile.activeJob;
+  return a !== null && a.site === job.site && a.seed === job.seed && a.difficulty === job.difficulty;
+}
+
+/**
+ * Takes a job from the desk: it becomes the job in progress until it's filed or forfeited. With a job already in
+ * progress, the profile comes back unchanged (finish or forfeit that one first).
+ */
+export function startJob(profile: CareerProfile, job: JobOffer): CareerProfile {
+  if (profile.activeJob) return profile;
+  const { site, seed, difficulty, pay } = job;
+  return { ...profile, activeJob: { site, seed, difficulty, pay } };
+}
+
+/**
+ * Walks off the job in progress: filed as a no-show F (the F's reputation, no fee, no envelope). Audits on earlier
+ * envelopes still roll, since the job number is used up. Unchanged if no job is in progress.
+ */
+export function forfeitJob(profile: CareerProfile): CareerProfile {
+  const job = profile.activeJob;
+  if (!job) return profile;
+  return fileJob(profile, job, { grade: 'F', total: 0, max: 0 }, null, true);
+}
+
 /**
  * Files a finished job: audits on earlier envelopes first, then the grade's reputation and fee, then this job's
  * envelope (kept: cash now, an audit risk later; declined: a little reputation). Returns a new profile with the
@@ -83,6 +110,16 @@ export function applyResult(
   job: JobOffer,
   score: JobScore,
   bribe: BribeResult | null,
+): CareerProfile {
+  return fileJob(profile, job, score, bribe, false);
+}
+
+function fileJob(
+  profile: CareerProfile,
+  job: ActiveJob,
+  score: JobScore,
+  bribe: BribeResult | null,
+  noShow: boolean,
 ): CareerProfile {
   const no = profile.jobsDone + 1;
   const audits: AuditHit[] = [];
@@ -101,7 +138,7 @@ export function applyResult(
   const declined = bribe !== null && !bribe.accepted;
   if (kept > 0) open.push({ job: no, amount: kept });
 
-  const pay = Math.round(job.pay * GRADE_PAY[score.grade]);
+  const pay = noShow ? 0 : Math.round(job.pay * GRADE_PAY[score.grade]);
   const fines = audits.reduce((s, a) => s + a.fine, 0);
   const cash = Math.max(0, profile.cash + pay + kept - fines);
   const rawRep =
@@ -126,6 +163,7 @@ export function applyResult(
     rankBefore: profile.rank,
     rankAfter: rank,
     cashDelta: cash - profile.cash,
+    noShow,
   };
   return {
     ...profile,
@@ -135,6 +173,7 @@ export function applyResult(
     jobsDone: no,
     history: [...profile.history, record].slice(-HISTORY_MAX),
     openBribes: open,
+    activeJob: null,
   };
 }
 
@@ -143,7 +182,9 @@ const signed = (n: number): string => (n > 0 ? `+${n}` : String(n));
 
 /** Plain-language lines for a filed job (the report's career box and the desk's "last job"). */
 export function describeRecord(r: JobRecord): string[] {
-  const lines = [`Fee ${money(r.pay)} · reputation ${signed(r.repDelta)}`];
+  const lines = r.noShow
+    ? [`No-show: walked off the job before filing a report. No fee · reputation ${signed(r.repDelta)}`]
+    : [`Fee ${money(r.pay)} · reputation ${signed(r.repDelta)}`];
   if (r.bribeKept > 0) lines.push(`Envelope pocketed: ${money(r.bribeKept)}. It stays on the books for ${AUDIT.window} jobs.`);
   if (r.bribeDeclined) lines.push(`Turned down an envelope (+${DECLINE_REP} reputation).`);
   for (const a of r.audits) {

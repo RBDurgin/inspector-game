@@ -301,6 +301,10 @@ canvas { display: block; }
 .career-offers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
 @media (max-width: 560px) { .career-offers { grid-template-columns: 1fr; } }
 .career-offer:hover { border-color: #22252a; background: #f2c14e; }
+.career-active { grid-template-columns: 2fr 1fr; }
+@media (max-width: 560px) { .career-active { grid-template-columns: 1fr; } }
+.career-walk { color: #b3361f; }
+.career-walk:hover { border-color: #b3361f; background: #f6d2c8; }
 .career-pay { font-family: ui-monospace, monospace; font-size: 1.15rem; font-weight: 700; color: #2c7a3f; }
 .career-grade {
   flex: none; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;

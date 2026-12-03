@@ -3,7 +3,7 @@
 import type { Grade } from '../scoring/scoring';
 import { DIFFICULTIES, type Difficulty } from '../scoring/seed';
 
-export const PROFILE_VERSION = 1;
+export const PROFILE_VERSION = 2;
 
 export type Rank = 'trainee' | 'inspector' | 'senior' | 'chief';
 export const RANKS: readonly Rank[] = ['trainee', 'inspector', 'senior', 'chief'];
@@ -65,6 +65,16 @@ export interface JobRecord {
   rankAfter: Rank;
   /** Cash change from this job: fee + envelope − fines. */
   cashDelta: number;
+  /** Walked off the job before submitting a report: filed as an F with no fee. */
+  noShow: boolean;
+}
+
+/** The job taken from the desk and not yet filed (the same fields as a desk offer). */
+export interface ActiveJob {
+  site: string;
+  seed: number;
+  difficulty: Difficulty;
+  pay: number;
 }
 
 /** A kept envelope that an audit can still find. */
@@ -85,6 +95,8 @@ export interface CareerProfile {
   /** Oldest first; capped at `HISTORY_MAX`. */
   history: JobRecord[];
   openBribes: OpenBribe[];
+  /** The job in progress: set when one is taken, cleared when it's filed or forfeited. */
+  activeJob: ActiveJob | null;
 }
 
 export const HISTORY_MAX = 25;
@@ -100,6 +112,7 @@ export function newProfile(seed: number, name = DEFAULT_NAME): CareerProfile {
     jobsDone: 0,
     history: [],
     openBribes: [],
+    activeJob: null,
   };
 }
 
@@ -113,9 +126,16 @@ export function serialize(p: CareerProfile): string {
   return JSON.stringify(p);
 }
 
-/** Upgrades a profile saved at version `from` to `from + 1`. None yet: v1 is the first format. */
+/** Upgrades a profile saved at version `from` to `from + 1`. */
 export type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
-export const MIGRATIONS: Readonly<Record<number, Migration>> = {};
+export const MIGRATIONS: Readonly<Record<number, Migration>> = {
+  // v2: a job in progress (none, for a v1 save) and no-show records (no v1 record was one).
+  1: (o) => ({
+    ...o,
+    activeJob: null,
+    history: Array.isArray(o.history) ? o.history.map((r: unknown) => (isObj(r) ? { ...r, noShow: false } : r)) : o.history,
+  }),
+};
 
 /**
  * Reads a saved profile: migrates older versions, then validates every field. Anything unreadable (bad JSON, a
@@ -161,7 +181,19 @@ function validProfile(o: Record<string, unknown>): o is Record<string, unknown> 
     o.history.length <= HISTORY_MAX &&
     o.history.every(validRecord) &&
     Array.isArray(o.openBribes) &&
-    o.openBribes.every((b) => isObj(b) && isInt(b.job) && b.job >= 1 && isInt(b.amount) && b.amount > 0)
+    o.openBribes.every((b) => isObj(b) && isInt(b.job) && b.job >= 1 && isInt(b.amount) && b.amount > 0) &&
+    (o.activeJob === null || validActiveJob(o.activeJob))
+  );
+}
+
+function validActiveJob(j: unknown): boolean {
+  return (
+    isObj(j) &&
+    typeof j.site === 'string' &&
+    isUint32(j.seed) &&
+    DIFFICULTIES.includes(j.difficulty as Difficulty) &&
+    isInt(j.pay) &&
+    j.pay >= 0
   );
 }
 
@@ -188,7 +220,8 @@ function validRecord(r: unknown): boolean {
     r.cleared.every(isInt) &&
     isRank(r.rankBefore) &&
     isRank(r.rankAfter) &&
-    isInt(r.cashDelta)
+    isInt(r.cashDelta) &&
+    typeof r.noShow === 'boolean'
   );
 }
 

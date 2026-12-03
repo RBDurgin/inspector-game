@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   HISTORY_MAX,
+  MIGRATIONS,
   PROFILE_VERSION,
   RANK_INFO,
   RANKS,
@@ -17,12 +18,16 @@ import {
   DECLINE_REP,
   DEMOTE_MARGIN,
   GRADE_PAY,
+  GRADE_REP,
   applyResult,
   auditFinds,
   describeRecord,
+  forfeitJob,
   gradeRep,
+  isActiveJob,
   nextRank,
   rankFor,
+  startJob,
 } from '../src/career/progress';
 import { SITE_IDS } from '../src/data/levels';
 import type { Grade } from '../src/scoring/scoring';
@@ -84,7 +89,7 @@ describe('career profile', () => {
     const p = { ...JSON.parse(serialize(playedProfile())), version: PROFILE_VERSION + 1 };
     expect(parseProfile(JSON.stringify(p), 3)).toEqual(newProfile(3));
     const old = { ...p, version: PROFILE_VERSION - 1 };
-    expect(parseProfile(JSON.stringify(old), 3)).toEqual(newProfile(3));
+    expect(parseProfile(JSON.stringify(old), 3, {})).toEqual(newProfile(3));
   });
 
   it('runs migrations from older versions up to the current one', () => {
@@ -289,3 +294,69 @@ function firstSeed(ok: (seed: number) => boolean): number {
   for (let s = 1; s < 100_000; s++) if (ok(s)) return s;
   throw new Error('no seed');
 }
+
+describe('career forfeits', () => {
+  /** A v1 save: no job in progress, no no-show flag on its records. */
+  function v1Save(p: CareerProfile): string {
+    const { activeJob: _a, ...rest } = p;
+    return JSON.stringify({ ...rest, version: 1, history: p.history.map(({ noShow: _n, ...r }) => r) });
+  }
+
+  it('migrates a v1 save to the current version unchanged in substance', () => {
+    expect(PROFILE_VERSION).toBe(2);
+    const p = playedProfile();
+    expect(parseProfile(v1Save(p), 3)).toEqual(p);
+    expect(parseProfile(v1Save(p), 3, MIGRATIONS).activeJob).toBeNull();
+  });
+
+  it('round-trips a job in progress, and rejects a bad one', () => {
+    const p = startJob(playedProfile(), job({ seed: 99, pay: 520 }));
+    expect(parseProfile(serialize(p), 3)).toEqual(p);
+    for (const bad of [{}, { ...p.activeJob, seed: -1 }, { ...p.activeJob, difficulty: 'brutal' }, { ...p.activeJob, pay: 1.5 }, 'x']) {
+      expect(parseProfile(JSON.stringify({ ...p, activeJob: bad }), 3)).toEqual(newProfile(3));
+    }
+    const noFlag = { ...p, history: p.history.map(({ noShow: _n, ...r }) => r) };
+    expect(parseProfile(JSON.stringify(noFlag), 3)).toEqual(newProfile(3));
+  });
+
+  it('starts a job only when none is in progress', () => {
+    const p = newProfile(1);
+    const a = startJob(p, job({ seed: 5 }));
+    expect(a.activeJob).toEqual({ site: 'elm-street', seed: 5, difficulty: 'normal', pay: 400 });
+    expect(p.activeJob).toBeNull();
+    expect(startJob(a, job({ seed: 6 }))).toBe(a);
+    expect(isActiveJob(a, job({ seed: 5, pay: 1 }))).toBe(true);
+    expect(isActiveJob(a, job({ seed: 6 }))).toBe(false);
+    expect(isActiveJob(a, job({ seed: 5, difficulty: 'hard' }))).toBe(false);
+    expect(isActiveJob(p, job({ seed: 5 }))).toBe(false);
+  });
+
+  it('filing a job clears it', () => {
+    const a = startJob(newProfile(1), job({ seed: 5 }));
+    const done = applyResult(a, a.activeJob!, score('A'), null);
+    expect(done.activeJob).toBeNull();
+    expect(done.history.at(-1)!.noShow).toBe(false);
+  });
+
+  it('files a forfeit as a no-show F with no fee', () => {
+    const p = { ...newProfile(1), reputation: 40, rank: 'inspector' as const, cash: 1000 };
+    const a = startJob(p, job({ seed: 5, pay: 800 }));
+    const f = forfeitJob(a);
+    const r = f.history.at(-1)!;
+    expect(r).toMatchObject({ no: 1, seed: 5, grade: 'F', pay: 0, noShow: true, bribeKept: 0, bribeDeclined: false });
+    expect(f.reputation).toBe(40 + GRADE_REP.F);
+    expect(f.cash).toBe(1000);
+    expect(f.jobsDone).toBe(1);
+    expect(f.activeJob).toBeNull();
+    expect(describeRecord(r)[0]).toMatch(/No-show/);
+    expect(forfeitJob(f)).toBe(f);
+    // The desk moves on: the forfeited job's offers are gone.
+    expect(nextJobs(f, SITE_IDS)).not.toEqual(nextJobs(a, SITE_IDS));
+  });
+
+  it('still rolls audits on a forfeited job', () => {
+    let p = applyResult(newProfile(1), job({ seed: 11 }), score('A'), { amount: 300, accepted: true });
+    for (let seed = 100; p.openBribes.length > 0; seed++) p = forfeitJob(startJob(p, job({ seed })));
+    expect(p.history.some((r) => r.noShow && (r.audits.length > 0 || r.cleared.length > 0))).toBe(true);
+  });
+});

@@ -8,8 +8,8 @@ import { TitleScreen } from './ui/titleScreen';
 import { CareerScreen } from './ui/careerScreen';
 import { contractorFor } from './data/contractors';
 import { cleanName, RANK_INFO } from './career/profile';
-import { findOffer, nextJobs, type JobOffer } from './career/jobs';
-import { applyResult, describeRecord } from './career/progress';
+import { nextJobs, type JobOffer } from './career/jobs';
+import { applyResult, describeRecord, forfeitJob, isActiveJob, startJob } from './career/progress';
 import { clearProfile, loadProfile, saveProfile } from './career/storage';
 
 const setup = parseRunSetup(window.location.search);
@@ -21,7 +21,7 @@ const siteName = (id: string): string => siteById(id)?.name ?? id;
 function launch(run: Run, job: JobOffer | null = null): void {
   const level = siteById(run.site) ?? siteById(DEFAULT_SITE_ID)!;
   // Put the run in the address bar (without the skip-title flag), so a refresh or a shared link shows this house.
-  // A career run keeps `career=1`, so a refresh lands back on the desk with the job still on offer.
+  // A career run keeps `career=1`, so a refresh lands back on the desk, where the job is still in progress.
   window.history.replaceState(null, '', runSearch(window.location.search, run) + window.location.hash);
   const game = new Game(document.body, level, {
     debug: setup.debug,
@@ -40,13 +40,12 @@ function launch(run: Run, job: JobOffer | null = null): void {
     ...(job
       ? {
           career: {
-            // Re-read the profile and file only if this job is still on the desk (not filed already, e.g. in
-            // another tab).
+            // Re-read the profile and file only if this is still the job in progress (not filed or forfeited
+            // already, e.g. in another tab).
             file: (score) => {
               const profile = loadProfile();
-              const offer = findOffer(profile, SITE_IDS, job);
-              if (!offer) return null;
-              const next = applyResult(profile, offer, score, score.bribe);
+              if (!isActiveJob(profile, job)) return null;
+              const next = applyResult(profile, profile.activeJob!, score, score.bribe);
               saveProfile(next);
               return describeRecord(next.history.at(-1)!);
             },
@@ -63,6 +62,9 @@ function launch(run: Run, job: JobOffer | null = null): void {
   if (setup.debug) (window as unknown as { game: Game }).game = game;
 }
 
+const deskContractor = (site: string): string =>
+  siteById(site)?.briefing.contractor ?? contractorFor(site)?.company ?? '';
+
 function openCareer(): void {
   window.history.replaceState(null, '', careerSearch(window.location.search, true) + window.location.hash);
   const profile = loadProfile();
@@ -73,11 +75,27 @@ function openCareer(): void {
     offers: nextJobs(profile, SITE_IDS).map((offer) => ({
       offer,
       siteName: siteName(offer.site),
-      contractor: siteById(offer.site)?.briefing.contractor ?? contractorFor(offer.site)?.company ?? '',
+      contractor: deskContractor(offer.site),
     })),
+    active: profile.activeJob
+      ? {
+          offer: profile.activeJob,
+          siteName: siteName(profile.activeJob.site),
+          contractor: deskContractor(profile.activeJob.site),
+        }
+      : null,
     siteName,
     sfx,
-    onTake: (offer) => launch(offer, offer),
+    // Taking a job writes it into the profile first, so walking away from it later is a no-show, not a free look.
+    onTake: (offer) => {
+      const next = startJob(loadProfile(), offer);
+      saveProfile(next);
+      if (next.activeJob) launch(next.activeJob, next.activeJob);
+    },
+    onForfeit: () => {
+      saveProfile(forfeitJob(loadProfile()));
+      openCareer();
+    },
     onRename: (name) => saveProfile({ ...loadProfile(), name: cleanName(name) }),
     onRetire: () => {
       clearProfile();
@@ -109,9 +127,10 @@ function openTitle(): void {
     onStart: launch,
     career: {
       summary:
-        career.jobsDone === 0
+        career.jobsDone === 0 && !career.activeJob
           ? 'No career yet'
-          : `${career.name} · ${RANK_INFO[career.rank].title} · ${career.jobsDone} job${career.jobsDone === 1 ? '' : 's'}`,
+          : `${career.name} · ${RANK_INFO[career.rank].title} · ${career.jobsDone} job${career.jobsDone === 1 ? '' : 's'}` +
+            (career.activeJob ? ' · job in progress' : ''),
       onOpen: openCareer,
     },
   });
