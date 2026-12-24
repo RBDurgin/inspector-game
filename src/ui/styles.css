@@ -171,6 +171,11 @@ canvas { display: block; }
   background: rgba(120, 20, 20, 0.75); font-size: 0.8rem;
 }
 .debug-truth .toast-line { font-size: 0.78rem; }
+.debug-stats {
+  position: absolute; top: 14px; left: 16px; max-width: 320px; padding: 0.4rem 0.7rem; border-radius: 6px;
+  background: rgba(16, 20, 24, 0.75); font-family: ui-monospace, monospace;
+}
+.debug-stats .toast-line { font-size: 0.75rem; }
 
 /* Briefing (work order) */
 .briefing { width: min(600px, calc(100vw - 32px)); }

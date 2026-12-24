@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GAME_TITLE } from './meta';
 import { Input } from './Input';
+import { FrameStats } from './frameStats';
+import { AdaptiveResolution } from './quality';
 import { buildLevel, setRoomLight, type RoomLight } from '../world/LevelBuilder';
 import { setToggle } from '../world/fixtures/electrical';
 import type { LevelDef } from '../world/levelTypes';
@@ -87,6 +89,8 @@ const STEP_VOLUME = { crouch: 0.45, walk: 0.8, sprint: 1.1 } as const;
 
 const MAX_DT = 0.1;
 
+const FLASHLIGHT_INTENSITY = 3;
+
 export class Game {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -137,6 +141,10 @@ export class Game {
   private result: ReportScore | null = null;
   private readonly timer = new THREE.Timer();
   private readonly steps = new StepCadence();
+  private readonly stats = new FrameStats();
+  private readonly resolution = new AdaptiveResolution(window.devicePixelRatio);
+  /** The graphics chip's name, for the debug readout (software rendering shows up here). */
+  private gpu = '';
   private state: GameState = 'title';
   private tool: ToolId | null = null;
 
@@ -145,12 +153,14 @@ export class Game {
     private readonly level: LevelDef,
     private readonly opts: GameOptions,
   ) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(this.resolution.ratio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     // The world and the held tool are drawn in two passes each frame (see `frame`).
     this.renderer.autoClear = false;
+    // Counted per frame rather than per pass, so the debug readout includes the held tool.
+    this.renderer.info.autoReset = false;
     container.appendChild(this.renderer.domElement);
     document.title = GAME_TITLE;
 
@@ -163,10 +173,9 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 300);
     // The camera joins the scene so the flashlight (its child) lights the world.
     this.scene.add(this.camera);
-    this.flashlight = new THREE.SpotLight(0xfff6e0, 3, 10, 0.32, 0.45, 1.5);
+    this.flashlight = new THREE.SpotLight(0xfff6e0, 0, 10, 0.32, 0.45, 1.5);
     this.flashlight.position.set(0.12, -0.08, 0);
     this.flashlight.target.position.set(0, 0, -1);
-    this.flashlight.visible = false;
     this.camera.add(this.flashlight, this.flashlight.target);
 
     const contractor = contractorFor(level.id);
@@ -220,7 +229,10 @@ export class Game {
     });
     this.briefingScreen = new BriefingScreen(container);
     this.updateProgress();
-    if (opts.debug) this.hud.setDebugTruth(this.debugTruthLines());
+    if (opts.debug) {
+      this.hud.setDebugTruth(this.debugTruthLines());
+      this.gpu = gpuName(this.renderer.getContext());
+    }
 
     this.overlay = new Overlay(container);
     this.overlay.hide();
@@ -245,6 +257,9 @@ export class Game {
     });
 
     window.addEventListener('resize', this.onResize);
+    // Compile every shader now (hidden things too, like the burner flame), not the first time each one is seen.
+    this.renderer.compile(this.scene, this.camera);
+    this.viewModel.precompile(this.renderer, this.camera);
   }
 
   get currentState(): GameState {
@@ -282,7 +297,8 @@ export class Game {
 
   private frame(t: number): void {
     this.timer.update(t);
-    const dt = Math.min(this.timer.getDelta(), MAX_DT);
+    const elapsed = this.timer.getDelta();
+    const dt = Math.min(elapsed, MAX_DT);
     const walking = this.state === 'inspecting' && this.player.controls.isLocked;
     if (walking) {
       this.player.update(dt);
@@ -293,9 +309,26 @@ export class Game {
     this.doors.update(dt);
     this.viewModel.update(dt, walking ? this.player.lastMove : null);
     this.viewModel.visible = HANDS_STATES.has(this.state);
+    this.renderer.info.reset();
     this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
     this.viewModel.render(this.renderer, this.camera);
+    const ratio = this.resolution.sample(elapsed * 1000);
+    // Resizes the canvas, so it takes effect from the next frame.
+    if (ratio !== null) this.renderer.setPixelRatio(ratio);
+    if (this.opts.debug) this.updateStats(elapsed * 1000);
+  }
+
+  private updateStats(ms: number): void {
+    const avg = this.stats.add(ms);
+    if (!avg) return;
+    const { render, programs } = this.renderer.info;
+    this.hud.setStats([
+      `${avg.fps.toFixed(0)} fps · ${avg.frameMs.toFixed(1)} ms`,
+      `${render.calls} draw calls · ${render.triangles} triangles · ${programs?.length ?? 0} shaders`,
+      `pixel ratio ${this.renderer.getPixelRatio()}`,
+      this.gpu,
+    ]);
   }
 
   private updateInteraction(): void {
@@ -355,7 +388,8 @@ export class Game {
 
   private setTool(tool: ToolId | null): void {
     this.tool = tool;
-    this.flashlight.visible = tool === 'flashlight';
+    // Always in the scene, so switching it on doesn't recompile every shader.
+    this.flashlight.intensity = tool === 'flashlight' ? FLASHLIGHT_INTENSITY : 0;
     this.hud.setTool(tool);
     this.viewModel.equip(tool);
   }
@@ -672,4 +706,9 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   };
+}
+
+function gpuName(gl: WebGLRenderingContext | WebGL2RenderingContext): string {
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
 }

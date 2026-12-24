@@ -15,6 +15,7 @@ export class Hud {
   private readonly slots = new Map<ToolId, HTMLDivElement>();
   private toastTimer: number | undefined;
   private promptText = '';
+  private statsBox: HTMLDivElement | null = null;
 
   constructor(parent: HTMLElement) {
     this.el = document.createElement('div');
@@ -103,6 +104,15 @@ export class Hud {
     const box = div('debug-truth');
     box.append(span('toast-title', 'Truth (debug)'), ...lines.map((l) => span('toast-line', l)));
     this.el.append(box);
+  }
+
+  /** `?debug=1`: frame rate and renderer counters in the bottom corner. */
+  setStats(lines: readonly string[]): void {
+    if (!this.statsBox) {
+      this.statsBox = div('debug-stats');
+      this.el.append(this.statsBox);
+    }
+    this.statsBox.replaceChildren(...lines.map((l) => span('toast-line', l)));
   }
 
   toast(message: string, ms = 2200): void {
