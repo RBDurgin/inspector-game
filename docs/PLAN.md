@@ -510,6 +510,19 @@ derived from props and layout. One commit per milestone.
    migration, booking, passing up, `startFollowUp`, chaining to the cap with its fees, and rejecting a bad revisit;
    the `reinspection` condition and every contractor's claim opener; and the briefing's re-check list.
 
+20. **M19 Rendering performance** ✅: cheaper pixels, fewer draw calls, and no shader switches mid-run. Done.
+   **Readout:** `?debug=1` shows fps, frame time, draw calls, triangles, shader count, pixel ratio, and the GPU name
+   (top left; averaging is the pure `core/frameStats.ts`). **Resolution:** the pure `core/quality.ts` caps the pixel
+   ratio at 1.5 (was 2) and steps down 1.25 → 1 → 0.75 while the average frame is over 22 ms, never climbing back.
+   **Decision:** if frames are still slow at the bottom and less than 10% quicker than at the start, pixels aren't
+   the limit (slow CPU, or a capped frame rate), so it restores the starting ratio; the gain is judged over the whole
+   ladder because vsync can hide one step's saving. **Lights:** room lights and the flashlight are dimmed to
+   intensity 0 instead of hidden, since changing the visible light count makes three.js switch every material's
+   shader. World and tool shaders compile at startup. **Draw calls:** `world/mergeMeshes.ts` merges sibling meshes
+   that share a material (named meshes, movers, and glows are left alone); at the spawn view Elm Street went from
+   240 to 150 and Maple Court from 131 to 53. **Possible next step:** `MeshLambertMaterial` for weak GPUs, if the
+   readout still shows a GPU limit.
+
 ### v3 later
 - **Art:** GLTF models for fixtures, the contractor, and props (the meshes still build from boxes).
 - **More sites:** a commercial tenant fit-out, a multi-unit building, a renovation with mixed old and new work, and

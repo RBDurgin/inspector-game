@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ToolId } from '../inspection/tools/types';
+import { TOOL_IDS, type ToolId } from '../inspection/tools/types';
 import { buildToolModel, type ToolModel } from '../world/toolModels';
 import { approach } from '../core/anim';
 import { STRIDE, type Gait } from '../audio/footsteps';
@@ -49,6 +49,12 @@ export class ViewModel {
     const key = new THREE.DirectionalLight(0xfff4e0, 1.6);
     key.position.set(-1, 2, 1);
     this.scene.add(key, this.holder);
+  }
+
+  /** Builds every tool and compiles its shaders up front, so first equipping one doesn't stall a frame. */
+  precompile(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
+    for (const id of TOOL_IDS) this.model(id);
+    renderer.compile(this.scene, camera);
   }
 
   /** Raises `tool` (lowering the one in hand first), or puts the tool away. */
@@ -105,13 +111,19 @@ export class ViewModel {
     if (this.shown) this.models.get(this.shown)!.root.visible = false;
     this.shown = tool;
     if (!tool) return;
+    this.model(tool).root.visible = true;
+  }
+
+  /** The tool's model, built hidden the first time it's asked for. */
+  private model(tool: ToolId): ToolModel {
     let m = this.models.get(tool);
     if (!m) {
       m = buildToolModel(tool);
+      m.root.visible = false;
       this.models.set(tool, m);
       this.holder.add(m.root);
     }
-    m.root.visible = true;
+    return m;
   }
 
   private apply(p: ViewPose): void {

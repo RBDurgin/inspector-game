@@ -10,6 +10,7 @@ import { Inspectable } from '../inspection/Inspectable';
 import type { PropOverrides } from '../inspection/props';
 import { placeLevel } from '../inspection/placement';
 import { npcBox } from './npc';
+import { mergeSiblingMeshes } from './mergeMeshes';
 
 export interface BuiltLevel {
   /** The level with every item at its effective (state-dependent) position. Tools and truth measure this one. */
@@ -28,12 +29,15 @@ export interface BuiltLevel {
 export interface RoomLight {
   light: THREE.PointLight;
   lens: THREE.MeshStandardMaterial;
+  /** The light's strength when it's on. */
+  intensity: number;
 }
 
 const LENS_GLOW = 1.4;
 
 export function setRoomLight(r: RoomLight, on: boolean): void {
-  r.light.visible = on;
+  // Dimmed, not hidden: changing the number of visible lights makes three.js switch every material's shader.
+  r.light.intensity = on ? r.intensity : 0;
   r.lens.emissiveIntensity = on ? LENS_GLOW : 0;
 }
 
@@ -91,7 +95,7 @@ export function buildLevel(level: LevelDef, opts: BuildOptions = {}): BuiltLevel
     lamp.position.set(cx, ceiling - 0.03, cz);
     // A rough-in site has no fixtures hung yet: just the light.
     if (!level.openWalls) root.add(lamp);
-    const entry = { light, lens };
+    const entry = { light, lens, intensity: light.intensity };
     setRoomLight(entry, true);
     roomLights.set(room.id, entry);
   }
@@ -135,6 +139,11 @@ export function buildLevel(level: LevelDef, opts: BuildOptions = {}): BuiltLevel
   colliders.push(...fixtureColliders(placed.level.inspectables));
   // The contractor's figure is built by the Game (it knows who they are); their body blocks movement here.
   colliders.push(npcBox(level.contractor));
+
+  const moving = inspectables.flatMap((i) =>
+    i.access ? [...i.access.movers.map((m) => m.node), ...(i.access.glow ? [i.access.glow] : [])] : [],
+  );
+  mergeSiblingMeshes(root, new Set(moving));
 
   if (opts.debug) {
     for (const i of inspectables) {
